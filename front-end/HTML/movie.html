@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, minimum-scale=1.0, viewport-fit=cover">
+    <link rel="shortcut icon" href="../IMAGES/my_first.ico" type="image/x-icon">
+    <link rel="stylesheet" href="../STYLES/reset.css">
+    <link rel="stylesheet" href="../STYLES/font.css">
+    <link rel="stylesheet" href="../STYLES/movie.css">
+    <title>Плеер — BOCHFLIX</title>
+</head>
+
+<body class="player-body is-paused">
+    <!-- Предыдущая страница, раскрываемая в фоне при сворачивании в плавающий PiP -->
+    <iframe class="pip-prev-frame" id="pip-prev-frame" title="Предыдущая страница"></iframe>
+
+    <!-- Главная сцена видеопроигрывателя -->
+    <div class="player-stage" id="player-stage">
+        <!-- 1. Умное освещение (Ambient Mode): выключено по умолчанию (display: none) -->
+        <div class="player-ambient-layer" id="player-ambient-layer" aria-hidden="true">
+            <canvas class="player-ambient-canvas" id="player-ambient-canvas"></canvas>
+            <div class="player-ambient-glow" id="player-ambient-glow"></div>
+        </div>
+
+        <!-- 2. Слой регулировки яркости экрана (сенсорный свайп слева) -->
+        <div class="player-brightness-veil" id="player-brightness-veil" aria-hidden="true"></div>
+
+        <!-- 3. Контейнер видео и хрома плавающего мини-плеера (PiP) -->
+        <div class="player-video-shell" id="player-video-shell">
+            <video id="movie-video" class="player-video" playsinline preload="metadata" crossorigin="anonymous"></video>
+
+            <!-- Верхняя панель мини-плеера (перетаскивание + действия) -->
+            <div class="mini-player-chrome" id="mini-player-chrome">
+                <div class="mini-player-drag-handle" id="mini-player-drag-handle" title="Перетащить мини-плеер">
+                    <span class="mini-player-title" id="mini-player-title">Загрузка...</span>
+                </div>
+                <div class="mini-player-actions">
+                    <button type="button" class="mini-player-btn" id="btn-mini-native-pip"
+                        title="Окно поверх всех вкладок (Shift+P)"
+                        aria-label="Нативный режим Картинка в картинке">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="3" y="4" width="18" height="14" rx="3" />
+                            <path d="M13 12h6v5h-6z" fill="currentColor" stroke="none" />
+                            <path d="M8 9l3 3m0 0V9.5m0 2.5H8.5" />
+                        </svg>
+                    </button>
+                    <button type="button" class="mini-player-btn" id="btn-mini-expand" title="Развернуть плеер"
+                        aria-label="Развернуть плеер">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"
+                            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M15 4h5v5M20 4l-6 6M9 20H4v-5M4 20l6-6" />
+                        </svg>
+                    </button>
+                    <button type="button" class="mini-player-btn mini-player-btn--close" id="btn-mini-close"
+                        title="Закрыть мини-плеер" aria-label="Закрыть мини-плеер">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                            stroke-linecap="round" aria-hidden="true">
+                            <path d="M6 6l12 12M18 6L6 18" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Нижняя полоса управления мини-плеера -->
+            <div class="mini-player-controls" id="mini-player-controls">
+                <button type="button" class="mini-player-play" id="btn-mini-play"
+                    aria-label="Воспроизвести или поставить на паузу">
+                    <svg class="mini-play-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <path d="M7.5 5.2c0-.9 1-1.5 1.8-1l10.6 6.8c.7.5.7 1.5 0 2L9.3 19.8c-.8.5-1.8-.1-1.8-1V5.2z" />
+                    </svg>
+                    <svg class="mini-pause-svg" viewBox="0 0 24 24" fill="currentColor" style="display: none;"
+                        aria-hidden="true">
+                        <rect x="6.2" y="4.5" width="4.4" height="15" rx="2" />
+                        <rect x="13.4" y="4.5" width="4.4" height="15" rx="2" />
+                    </svg>
+                </button>
+                <div class="mini-player-progress" id="mini-player-progress" title="Перемотка">
+                    <div class="mini-player-progress-fill" id="mini-player-progress-fill"></div>
+                </div>
+                <span class="mini-player-time" id="mini-player-time">00:00</span>
+            </div>
+        </div>
+
+        <!-- 4. Зоны жестов (двойной тап, удержание 2x со свайпом вниз/вверх, свайпы громкости/яркости) -->
+        <div class="player-gestures" id="player-gestures">
+            <div class="gesture-zone gesture-zone--left" id="gesture-zone-left"></div>
+            <div class="gesture-zone gesture-zone--right" id="gesture-zone-right"></div>
+
+            <!-- Квадратные белые индикаторы перемотки вперёд/назад -->
+            <div class="seek-ripple seek-ripple--left" id="seek-ripple-left" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"
+                    stroke-linejoin="round">
+                    <path d="M11 6L6 10l5 4" />
+                    <path d="M6 10h8a5 5 0 1 1 0 10h-2" />
+                </svg>
+                <span id="seek-ripple-left-text">-10 сек</span>
+            </div>
+
+            <div class="seek-ripple seek-ripple--right" id="seek-ripple-right" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"
+                    stroke-linejoin="round">
+                    <path d="M13 6l5 4-5 4" />
+                    <path d="M18 10h-8a5 5 0 1 0 0 10h2" />
+                </svg>
+                <span id="seek-ripple-right-text">+10 сек</span>
+            </div>
+
+            <div class="swipe-hud" id="swipe-hud" aria-hidden="true">
+                <div class="swipe-hud-top">
+                    <span id="swipe-hud-icon"></span>
+                    <span id="swipe-hud-label">100%</span>
+                </div>
+                <div class="swipe-hud-bar">
+                    <div class="swipe-hud-fill" id="swipe-hud-fill"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Плашка активной скорости 2x (скрыта при 1x, отображается при 2x даже при скрытом HUD) -->
+        <button type="button" class="speed-2x-pill" id="speed-2x-pill" aria-live="polite"
+            title="Нажмите, чтобы вернуть скорость 1x">
+            <span id="speed-2x-pill-text">Скорость 2x</span>
+        </button>
+
+        <!-- 5. Индикатор буферизации -->
+        <div class="player-buffering" id="player-buffering" aria-hidden="true">
+            <div class="player-spinner"></div>
+        </div>
+
+        <!-- 6. Оверлей элементов управления -->
+        <div class="player-hud" id="player-hud">
+            <!-- ВЕРХНЯЯ ПАНЕЛЬ: «Назад» строго слева, Логотип по центру, «Скорость» + «Громкость» строго справа -->
+            <header class="player-top">
+                <!-- Левый край: кнопка «Назад» (жёстко зафиксирована слева) -->
+                <div class="player-top-left">
+                    <button type="button" class="glass-btn glass-btn--back" id="btn-back" title="Назад"
+                        aria-label="Вернуться назад">
+                        <img src="../IMAGES/icons/arrow.svg" alt="" class="btn-icon">
+                    </button>
+                    <a href="index.html" class="player-brand-logo-link" id="player-brand-logo-link"
+                        title="На главную BOCHFLIX" aria-label="BOCHFLIX">
+                        <img src="../IMAGES/logos/kino-logo.png" alt="BOCHFLIX" class="player-brand-logo">
+                    </a>
+                </div>
+
+                <!-- Центр: логотип фильма/сериала из БД без рамок -->
+                <div class="player-top-center" id="player-logo-wrap">
+                    <div class="player-logo-glass" id="player-logo-container">
+                        <div class="player-logo-text">BOCHFLIX</div>
+                    </div>
+                    <div class="player-subtitle-badge" id="player-subtitle-badge" style="display: none;"></div>
+                </div>
+
+                <!-- Правый край: скорость и кнопка «Громкость» (жёстко зафиксирована справа) -->
+                <div class="player-top-right">
+                    <div class="speed-control" id="speed-control">
+                        <button type="button" class="glass-btn glass-btn--speed" id="btn-speed"
+                            title="Скорость воспроизведения" aria-label="Скорость воспроизведения"
+                            aria-expanded="false">
+                            <img src="../IMAGES/icons/speed_line.svg" alt="" class="btn-icon" id="speed-icon-img">
+                            <span class="speed-badge-text" id="speed-badge-text">1x</span>
+                        </button>
+
+                        <div class="speed-popover glass-surface" id="speed-popover" aria-hidden="true">
+                            <div class="speed-popover-header">
+                                <button type="button" class="speed-step-btn" id="btn-speed-dec"
+                                    title="Уменьшить скорость" aria-label="Уменьшить скорость">
+                                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                        <rect x="4" y="10.6" width="16" height="2.8" rx="1.4" />
+                                    </svg>
+                                </button>
+                                <button type="button" class="speed-readout" id="btn-speed-reset"
+                                    title="Нажмите, чтобы сбросить на 1,00x">1,00x</button>
+                                <button type="button" class="speed-step-btn" id="btn-speed-inc"
+                                    title="Увеличить скорость" aria-label="Увеличить скорость">
+                                    <img src="../IMAGES/icons/plus.svg" alt="" class="btn-icon-invert">
+                                </button>
+                            </div>
+
+                            <div class="speed-slider-wrap">
+                                <div class="speed-slider-track" id="speed-slider-track" role="slider"
+                                    aria-label="Скорость воспроизведения" aria-valuemin="0.25" aria-valuemax="2"
+                                    aria-valuenow="1" tabindex="0">
+                                    <div class="speed-slider-fill" id="speed-slider-fill"></div>
+                                    <div class="speed-slider-thumb" id="speed-slider-thumb"></div>
+                                </div>
+                            </div>
+
+                            <div class="speed-presets" id="speed-presets">
+                                <button type="button" class="speed-preset-btn is-active" data-speed="1">1,0</button>
+                                <button type="button" class="speed-preset-btn" data-speed="1.25">1,25</button>
+                                <button type="button" class="speed-preset-btn" data-speed="1.5">1,5</button>
+                                <button type="button" class="speed-preset-btn" data-speed="2">2,0</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="volume-control" id="volume-control">
+                        <button type="button" class="glass-btn glass-btn--volume" id="btn-volume"
+                            title="Громкость / Без звука (M)" aria-label="Громкость" aria-expanded="false">
+                            <img src="../IMAGES/icons/sound-3_icon.svg" alt="" class="btn-icon" id="volume-icon-img">
+                        </button>
+
+                        <div class="volume-drawer glass-surface" id="volume-drawer" aria-hidden="true">
+                            <div class="volume-percent" id="volume-percent">100%</div>
+                            <div class="volume-slider-track" id="volume-slider-track" role="slider"
+                                aria-label="Уровень громкости" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"
+                                tabindex="0">
+                                <div class="volume-slider-fill" id="volume-slider-fill"></div>
+                                <div class="volume-slider-thumb" id="volume-slider-thumb"></div>
+                            </div>
+                            <button type="button" class="volume-mute-mini" id="btn-volume-mute" title="Без звука (M)"
+                                aria-label="Отключить или включить звук">
+                                <img src="../IMAGES/icons/sound-0_icon.svg" alt="" class="btn-icon-sm"
+                                    id="volume-mute-mini-icon">
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <!-- ЦЕНТРАЛЬНАЯ КНОПКА PLAY / PAUSE И КНОПКИ ПЕРЕМОТКИ (БЕЛЫЕ С ЧЁРНЫМИ ИКОНКАМИ) -->
+            <div class="player-center-cluster">
+                <button type="button" class="solid-white-btn btn-seek-step" id="btn-seek-back" title="Назад 10 сек"
+                    aria-label="Перемотать на 10 секунд назад">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M9 5L4 9l5 4" />
+                        <path d="M4 9h9a6 6 0 1 1 0 12h-2" />
+                    </svg>
+                </button>
+
+                <button type="button" class="solid-white-btn btn-play-center" id="btn-play-center"
+                    title="Воспроизвести / Пауза (Пробел)" aria-label="Воспроизвести или поставить на паузу">
+                    <img src="../IMAGES/icons/play_icon.svg" alt="" class="center-play-icon" id="center-play-icon">
+                    <svg class="center-pause-icon" id="center-pause-icon" viewBox="0 0 24 24" fill="currentColor"
+                        aria-hidden="true">
+                        <rect x="3.5" y="1" width="6.2" height="22" rx="2.6" />
+                        <rect x="14.3" y="1" width="6.2" height="22" rx="2.6" />
+                    </svg>
+                </button>
+
+                <button type="button" class="solid-white-btn btn-seek-step" id="btn-seek-fwd" title="Вперёд 10 сек"
+                    aria-label="Перемотать на 10 секунд вперёд">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M15 5l5 4-5 4" />
+                        <path d="M20 9h-9a6 6 0 1 0 0 12h2" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- НИЖНЯЯ ПАНЕЛЬ -->
+            <footer class="player-bottom">
+                <!-- Строка над таймлайном: тайминг слева, PiP справа -->
+                <div class="player-bottom-meta">
+                    <div class="player-time-readout" id="player-time-pill">
+                        <span id="time-current">00:00</span>
+                        <span class="time-sep">/</span>
+                        <span id="time-duration">00:00</span>
+                    </div>
+
+                    <div class="player-meta-actions">
+                        <button type="button" class="glass-btn glass-btn--pip" id="btn-pip"
+                            title="Свернуть в плавающий мини-плеер (I)"
+                            aria-label="Свернуть в плавающий мини-плеер">
+                            <img src="../IMAGES/icons/PiP_icon.svg" alt="" class="btn-icon">
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Таймлайн Samsung One UI (с волнами воспроизведения и белым превью кадра) -->
+                <div class="player-timeline-wrap" id="player-timeline-wrap">
+                    <div class="timeline-tooltip" id="timeline-tooltip" aria-hidden="true">
+                        <canvas class="timeline-preview-canvas" id="timeline-preview-canvas" width="160"
+                            height="90"></canvas>
+                        <span class="timeline-tooltip-time" id="timeline-tooltip-time">00:00</span>
+                    </div>
+                    <div class="timeline-track" id="timeline-track" role="slider" aria-label="Таймлайн видео"
+                        aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
+                        <div class="timeline-buffered" id="timeline-buffered"></div>
+                        <div class="timeline-played" id="timeline-played"></div>
+                        <canvas class="timeline-waves-canvas" id="timeline-waves-canvas" aria-hidden="true"></canvas>
+                        <div class="timeline-thumb" id="timeline-thumb"></div>
+                    </div>
+                </div>
+
+                <!-- Строка под таймлайном: Избранное + Подсветка + Серии | Карточка «О фильме» + Полный экран -->
+                <div class="player-bottom-actions">
+                    <div class="player-actions-left">
+                        <button type="button" class="glass-btn glass-btn--fav" id="btn-favorite"
+                            title="Добавить в избранное" aria-label="Добавить в избранное" aria-pressed="false">
+                            <img src="../IMAGES/icons/favorites_line.svg" alt="" class="btn-icon" id="fav-icon-img">
+                        </button>
+
+                        <button type="button" class="glass-btn glass-btn--ambient" id="btn-ambient"
+                            title="Умная подсветка (Ambient Mode, клавиша A)" aria-label="Умное освещение"
+                            aria-pressed="false">
+                            <img src="../IMAGES/icons/lighting_icon.svg" alt="" class="btn-icon">
+                        </button>
+
+                        <button type="button" class="solid-white-btn btn-episodes" id="btn-episodes"
+                            title="Сезоны и серии" aria-label="Выбор серии" style="display: none;">
+                            <svg class="btn-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="4" y="6" width="16" height="14" rx="3" />
+                                <path d="M7 3h10" />
+                                <path d="M10 10.5l5 2.5-5 2.5v-5z" fill="currentColor" stroke="none" />
+                            </svg>
+                            <span class="episodes-btn-label">Серии</span>
+                        </button>
+                    </div>
+
+                    <div class="player-actions-right">
+                        <a href="information.html" class="btn-about-card solid-white-btn" id="btn-about"
+                            title="Перейти на карточку фильма">
+                            <span class="about-text">О фильме</span>
+                            <div class="about-thumb-wrap">
+                                <img src="../IMAGES/error_items/error_items-img/bochflix-test-img.webp" alt=""
+                                    class="about-thumb-img" id="about-thumb-img">
+                            </div>
+                        </a>
+
+                        <button type="button" class="glass-btn glass-btn--fullscreen" id="btn-fullscreen"
+                            title="Полноэкранный режим (F)" aria-label="Переключить полноэкранный режим"
+                            aria-pressed="false">
+                            <svg class="btn-icon-svg icon-fs-enter" viewBox="0 0 24 24" fill="none"
+                                stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"
+                                aria-hidden="true">
+                                <path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9" />
+                                <path d="M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9" />
+                                <path d="M20 15v3.5A1.5 1.5 0 0 1 18.5 20H15" />
+                                <path d="M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15" />
+                            </svg>
+                            <svg class="btn-icon-svg icon-fs-exit" viewBox="0 0 24 24" fill="none"
+                                stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"
+                                aria-hidden="true">
+                                <path d="M9 4v3.5A1.5 1.5 0 0 1 7.5 9H4" />
+                                <path d="M15 4v3.5A1.5 1.5 0 0 0 16.5 9H20" />
+                                <path d="M20 15h-3.5A1.5 1.5 0 0 0 15 16.5V20" />
+                                <path d="M4 15h3.5A1.5 1.5 0 0 1 9 16.5V20" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            </footer>
+        </div>
+
+        <!-- Выдвижная панель выбора серии для сериалов -->
+        <aside class="episodes-drawer glass-surface" id="episodes-drawer" aria-hidden="true">
+            <div class="episodes-drawer-head">
+                <div class="episodes-drawer-title">Серии</div>
+                <button type="button" class="episodes-drawer-close" id="btn-episodes-close"
+                    aria-label="Закрыть список серий">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"
+                        stroke-linecap="round" aria-hidden="true">
+                        <path d="M6 6l12 12M18 6L6 18" />
+                    </svg>
+                </button>
+            </div>
+            <div class="episodes-drawer-list" id="episodes-drawer-list"></div>
+        </aside>
+
+        <!-- Уведомление о следующей серии -->
+        <div class="next-episode-banner glass-surface" id="next-episode-banner" aria-live="polite">
+            <div class="next-episode-info">
+                <span class="next-episode-label" id="next-episode-label">Следующая серия через 5 сек</span>
+                <span class="next-episode-title" id="next-episode-title">2 серия</span>
+            </div>
+            <div class="next-episode-actions">
+                <button type="button" class="next-ep-btn next-ep-btn--play" id="btn-next-ep-now">Смотреть</button>
+                <button type="button" class="next-ep-btn next-ep-btn--cancel" id="btn-next-ep-cancel">Отмена</button>
+            </div>
+        </div>
+
+        <!-- Оверлей ошибки загрузки -->
+        <div class="player-error-overlay" id="player-error-overlay" role="alert">
+            <div class="player-error-card glass-surface">
+                <div class="player-error-title" id="player-error-title">Не удалось загрузить видео</div>
+                <div class="player-error-desc" id="player-error-desc">Проверьте соединение с сервером или попробуйте
+                    вернуться в каталог.</div>
+                <div class="player-error-actions">
+                    <button type="button" class="solid-white-btn error-retry-btn" id="btn-error-retry">Повторить</button>
+                    <a href="index.html" class="glass-btn">На главную</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Тост обратной связи -->
+    <div class="player-toast glass-surface" id="player-toast" role="status" aria-live="polite"></div>
+
+    <script src="../JS/movie.js"></script>
+</body>
+
+</html>

@@ -1,0 +1,52 @@
+# Виртуальные окружения и кэш Python
+.venv/
+venv/
+backend/.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Переменные окружения, логи и PID-файлы
+.env
+.env.local
+.env.*.local
+.fastapi.pid
+*.pid
+*.log
+uvicorn.log
+
+# Системные и IDE файлы
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Локальная база данных SQLite, журналы и резервные копии
+data/*.db
+data/*.db-*
+data/*.db.backup*
+data/*.sqlite
+data/*.sqlite3
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Тяжёлые медиафайлы из медиатеки (фильмы, сериалы, трейлеры и видеопотоки)
+media/video/
+media/trailers/
+*.mp4
+*.mkv
+*.avi
+*.mov
+*.wmv
+*.flv
+*.webm
+*.m4v
+*.ts
+*.m2ts
+*.vob
+*.iso
+media/

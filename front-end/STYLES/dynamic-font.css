@@ -1,0 +1,282 @@
+/* ============================================================================
+   BOCHFLIX — DYNAMIC ANIMATED EPISODE NUMBERS (dynamic-font.css)
+   Полностью изолированный модуль: не изменяет существующие стили проекта.
+   Эффект:
+   1. Белая прорисовка цифры -> яркая вспышка -> матовое стекло строго по форме
+      самой цифры (backdrop-filter по SVG-маске, без каких-либо плашек вокруг)
+      с тонкой белой обводкой по краю.
+   2. При наведении на карточку (@media (hover: hover)) белый контур цифры
+      слегка увеличивается в объёме и повторно прорисовывается по периметру.
+   ============================================================================ */
+
+:root {
+    --df-digit-size: 64px;
+    --df-stroke-width: 18;
+    --df-draw-color: #ffffff;
+    --df-glass-tint: rgba(255, 255, 255, 0.08);
+    --df-glass-blur: 10px;
+    --df-border-subtle: rgba(255, 255, 255, 0.34);
+    --df-border-hover: rgba(255, 255, 255, 0.92);
+    --df-anim-duration: 1.95s;
+    --df-hover-draw-duration: 0.85s;
+    --df-anim-easing: cubic-bezier(0.4, 0, 0.2, 1);
+    --df-stagger-step: 0.09s;
+    --df-pos-left: 10px;
+    --df-pos-bottom: 6px;
+}
+
+/* Контейнер порядкового номера прямо на левой стороне превью (полностью прозрачный фон) */
+.df-episode-number {
+    position: absolute;
+    left: var(--df-pos-left);
+    bottom: var(--df-pos-bottom);
+    z-index: 2;
+    display: inline-flex;
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: flex-start;
+    pointer-events: none;
+    user-select: none;
+    background: transparent;
+}
+
+/* Ядро библиотеки цифр (viewBox="0 0 180 120", Extended Italic) */
+.df-digit-item {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: var(--df-digit-size);
+    aspect-ratio: 3 / 2;
+    flex-shrink: 0;
+    transition: transform 0.28s ease;
+}
+
+/* Компактный трекинг для двузначных номеров (10, 11, 12...) */
+.df-episode-number--multi .df-digit-item + .df-digit-item {
+    margin-left: calc(var(--df-digit-size) * -0.36);
+}
+
+/* Слой матового стекла: размывает картинку СТРОГО внутри формы самой цифры через mask-image */
+.df-digit-glass {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: var(--df-glass-tint);
+    backdrop-filter: blur(var(--df-glass-blur)) saturate(135%);
+    -webkit-backdrop-filter: blur(var(--df-glass-blur)) saturate(135%);
+    mask-size: 100% 100%;
+    -webkit-mask-size: 100% 100%;
+    mask-repeat: no-repeat;
+    -webkit-mask-repeat: no-repeat;
+    mask-position: center;
+    -webkit-mask-position: center;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.df-digit-svg {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    height: 100%;
+    display: block;
+    overflow: visible;
+    filter: drop-shadow(0 0 0 rgba(255, 255, 255, 0));
+    transition: filter 0.28s ease;
+}
+
+/* Общие параметры SVG-контуров (+10 к pathLength="1000" против артефактов Safari) */
+.df-digit-path {
+    fill: none;
+    stroke-linecap: butt;
+    stroke-linejoin: miter;
+    stroke-miterlimit: 2.4;
+    stroke-dasharray: 1010;
+    stroke-dashoffset: 1010;
+}
+
+/* Слой 1: белая прорисовка и вспышка, затем растворяется, открывая матовое стекло */
+.df-digit-path--draw {
+    stroke: var(--df-draw-color);
+    stroke-width: var(--df-stroke-width);
+}
+
+/* Слой 2: тонкий белый полый бордер по внешнему краю матовой цифры (вырезан SVG-маской) */
+.df-digit-path--border {
+    stroke: var(--df-border-subtle);
+    stroke-width: var(--df-stroke-width);
+    stroke-dashoffset: 0;
+    opacity: 0;
+    transition: stroke 0.28s ease, stroke-width 0.28s ease, opacity 0.28s ease;
+}
+
+/* Слой 3: повторная прорисовка объёмного белого контура при наведении на карточку */
+.df-digit-path--hover {
+    stroke: var(--df-border-hover);
+    stroke-width: calc(var(--df-stroke-width) + 2.5);
+    stroke-dasharray: 1010;
+    stroke-dashoffset: 1010;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+}
+
+/* ============================================================================
+   ЗАПУСК АНИМАЦИИ: 1) Белая прорисовка -> 2) Вспышка -> 3) Матовое стекло + бордер
+   ============================================================================ */
+
+.df-digit-item.is-animating .df-digit-svg {
+    animation: df-flash-glow var(--df-anim-duration) var(--df-anim-easing) forwards;
+    animation-delay: var(--df-delay, 0s);
+}
+
+.df-digit-item.is-animating .df-digit-path--draw {
+    animation: df-draw-then-fade var(--df-anim-duration) var(--df-anim-easing) forwards;
+    animation-delay: var(--df-delay, 0s);
+}
+
+.df-digit-item.is-animating .df-digit-glass {
+    animation: df-glass-reveal var(--df-anim-duration) var(--df-anim-easing) forwards;
+    animation-delay: var(--df-delay, 0s);
+}
+
+.df-digit-item.is-animating .df-digit-path--border {
+    animation: df-border-reveal var(--df-anim-duration) var(--df-anim-easing) forwards;
+    animation-delay: var(--df-delay, 0s);
+}
+
+/* Белая линия рисуется (0–60%), держится на вспышке (60–74%), затем исчезает (74–94%) */
+@keyframes df-draw-then-fade {
+    0% {
+        stroke-dashoffset: 1010;
+        opacity: 1;
+    }
+    60% {
+        stroke-dashoffset: 0;
+        opacity: 1;
+    }
+    74% {
+        stroke-dashoffset: 0;
+        opacity: 1;
+    }
+    94%, 100% {
+        stroke-dashoffset: 0;
+        opacity: 0;
+    }
+}
+
+/* Вспышка свечения (аналог box-shadow по точному контуру SVG-цифры) */
+@keyframes df-flash-glow {
+    0%, 56% {
+        filter: drop-shadow(0 0 0 rgba(255, 255, 255, 0));
+    }
+    66% {
+        filter:
+            drop-shadow(0 0 10px rgba(255, 255, 255, 0.98))
+            drop-shadow(0 0 24px rgba(255, 255, 255, 0.78))
+            drop-shadow(0 0 42px rgba(255, 255, 255, 0.4));
+    }
+    78% {
+        filter:
+            drop-shadow(0 0 6px rgba(255, 255, 255, 0.35))
+            drop-shadow(0 0 14px rgba(255, 255, 255, 0.14));
+    }
+    100% {
+        filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.45));
+    }
+}
+
+/* Проявление матового стекла строго в форме цифры */
+@keyframes df-glass-reveal {
+    0%, 64% {
+        opacity: 0;
+    }
+    82%, 100% {
+        opacity: 1;
+    }
+}
+
+/* Проявление тонкого белого контура вокруг матового стекла */
+@keyframes df-border-reveal {
+    0%, 68% {
+        opacity: 0;
+    }
+    86%, 100% {
+        opacity: 1;
+    }
+}
+
+/* Повторная прорисовка объёмного белого контура при наведении */
+@keyframes df-hover-redraw {
+    0% {
+        stroke-dashoffset: 1010;
+        opacity: 0.95;
+    }
+    100% {
+        stroke-dashoffset: 0;
+        opacity: 1;
+    }
+}
+
+/* ============================================================================
+   HOVER-ЭФФЕКТ (только на устройствах с поддержкой наведения)
+   ============================================================================ */
+
+@media (hover: hover) {
+    .main__episode-card:hover .df-digit-item.is-settled {
+        transform: scale(1.04);
+    }
+
+    .main__episode-card:hover .df-digit-item.is-settled .df-digit-svg {
+        filter:
+            drop-shadow(0 0 6px rgba(255, 255, 255, 0.42))
+            drop-shadow(0 2px 10px rgba(0, 0, 0, 0.5));
+    }
+
+    .main__episode-card:hover .df-digit-item.is-settled .df-digit-path--border {
+        stroke: rgba(255, 255, 255, 0.55);
+        stroke-width: calc(var(--df-stroke-width) + 1.5);
+    }
+
+    .main__episode-card:hover .df-digit-item.is-settled .df-digit-path--hover {
+        opacity: 1;
+        animation: df-hover-redraw var(--df-hover-draw-duration) var(--df-anim-easing) forwards;
+    }
+}
+
+/* ============================================================================
+   АДАПТИВНОСТЬ (Desktop-First)
+   ============================================================================ */
+
+@media (min-width: 768px) and (max-width: 1279px) {
+    :root {
+        --df-digit-size: 56px;
+        --df-pos-left: 8px;
+        --df-pos-bottom: 5px;
+    }
+}
+
+@media (max-width: 767px) {
+    :root {
+        --df-digit-size: 46px;
+        --df-stroke-width: 19;
+        --df-pos-left: 8px;
+        --df-pos-bottom: 5px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .df-digit-item.is-animating .df-digit-path--draw {
+        animation: none;
+        opacity: 0;
+    }
+    .df-digit-item.is-animating .df-digit-glass,
+    .df-digit-item.is-animating .df-digit-path--border {
+        animation: none;
+        opacity: 1;
+    }
+    .df-digit-item.is-animating .df-digit-svg {
+        animation: none;
+        filter: none;
+    }
+}
