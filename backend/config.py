@@ -26,7 +26,14 @@ class Settings(BaseSettings):
     DATABASE_URL: str = ""
     MEDIA_DIR: Path = BASE_DIR / "media"
 
-    # CORS: разрешаем обращение с фронтенда (включая локальные сервера и file://)
+    # Настройки автообновления рейтингов через OMDb API (IMDb)
+    OMDB_API_KEY: str = ""
+    OMDB_API_URL: str = "https://www.omdbapi.com/"
+    RATING_SYNC_ENABLED: bool = True
+    RATING_SYNC_INTERVAL_HOURS: float = 24.0
+    RATING_HTTP_TIMEOUT_SECONDS: float = 10.0
+
+    # CORS: явный список разрешённых origin фронтенда (без '*' и 'null')
     CORS_ORIGINS: List[str] = [
         "http://localhost",
         "http://localhost:3000",
@@ -40,8 +47,7 @@ class Settings(BaseSettings):
         "http://127.0.0.1:5500",
         "http://127.0.0.1:8000",
         "http://127.0.0.1:8080",
-        "null",  # Для локальных файлов file:/// в браузере
-        "*",
+        "http://192.168.0.66:8080",
     ]
 
     model_config = SettingsConfigDict(

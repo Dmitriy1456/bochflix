@@ -148,13 +148,24 @@
         currentGenre: null,
     };
 
+    async function fetchWithTimeout(url, timeoutMs = 10000) {
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+        try {
+            return await fetch(url, {
+                headers: { 'Accept': 'application/json' },
+                signal: controller ? controller.signal : undefined,
+            });
+        } finally {
+            if (timer !== null) clearTimeout(timer);
+        }
+    }
+
     async function fetchCategories() {
         if (state.categories.length > 0) return state.categories;
         const baseUrl = getApiBaseUrl();
         try {
-            const res = await fetch(`${baseUrl}/api/catalog/categories?include_empty=false`, {
-                headers: { 'Accept': 'application/json' }
-            });
+            const res = await fetchWithTimeout(`${baseUrl}/api/catalog/categories?include_empty=false`);
             if (res.ok) {
                 const data = await res.json();
                 if (Array.isArray(data)) {
@@ -163,25 +174,14 @@
                         if (c.movies_count !== undefined && c.movies_count <= 0) return false;
                         return true;
                     });
-                    if (nonEmpties.length > 0) {
-                        state.categories = nonEmpties;
-                        return nonEmpties;
-                    }
+                    state.categories = nonEmpties;
+                    return nonEmpties;
                 }
             }
         } catch (e) {
             console.warn('[Catalog] Ошибка загрузки категорий из API:', e);
         }
-
-        // // Запасной локальный список непустых категорий при отсутствии связи с API
-        // state.categories = [
-        //     { id: 1, name: 'Фильмы', title: 'Фильмы', slug: 'movies', icon_url: '/images/icons/popular_line.svg', movies_count: 4 },
-        //     { id: 3, name: 'Мультфильмы', title: 'Мультфильмы', slug: 'cartoons', icon_url: '../IMAGES/icons/bochflix_mini_icon.svg', movies_count: 1 },
-        //     { id: 5, name: 'Фантастика', title: 'Фантастика', slug: 'sci-fi', icon_url: '/images/icons/shorts_line.svg', movies_count: 3 },
-        //     { id: 6, name: 'Драмы', title: 'Драмы', slug: 'drama', icon_url: '/images/icons/watch-laler_line.svg', movies_count: 3 },
-        //     { id: 8, name: 'Приключения', title: 'Приключения', slug: 'priklyucheniya', icon_url: '/images/icons/home.svg', movies_count: 3 },
-        // ];
-        // return state.categories;
+        return [];
     }
 
     function isPopularGenre(param) {
@@ -222,27 +222,38 @@
 
     async function fetchMoviesByGenre(category) {
         const baseUrl = getApiBaseUrl();
-        if (category.id === 'popular' || category.slug === 'popular' || isPopularGenre(category.slug || category.title || category.name)) {
-            const res = await fetch(`${baseUrl}/api/movies?is_popular=true&limit=200`, {
-                headers: { 'Accept': 'application/json' }
-            });
+        const isPopular = (
+            category.id === 'popular'
+            || category.slug === 'popular'
+            || isPopularGenre(category.slug || category.title || category.name)
+        );
+        const filterQuery = isPopular
+            ? 'is_popular=true'
+            : (category.slug
+                ? `category_slug=${encodeURIComponent(category.slug)}`
+                : `category_id=${encodeURIComponent(category.id)}`);
+
+        const pageLimit = 50;
+        const maxTotal = 200;
+        const allMovies = [];
+
+        for (let offset = 0; offset < maxTotal; offset += pageLimit) {
+            const url = `${baseUrl}/api/movies?${filterQuery}&limit=${pageLimit}&offset=${offset}`;
+            const res = await fetchWithTimeout(url);
             if (!res.ok) {
                 throw new Error(`HTTP_${res.status}`);
             }
-            return await res.json();
+            const batch = await res.json();
+            if (!Array.isArray(batch) || batch.length === 0) {
+                break;
+            }
+            allMovies.push(...batch);
+            if (batch.length < pageLimit) {
+                break;
+            }
         }
 
-        const query = category.slug 
-            ? `category_slug=${encodeURIComponent(category.slug)}` 
-            : `category_id=${encodeURIComponent(category.id)}`;
-
-        const res = await fetch(`${baseUrl}/api/movies?${query}&limit=200`, {
-            headers: { 'Accept': 'application/json' }
-        });
-        if (!res.ok) {
-            throw new Error(`HTTP_${res.status}`);
-        }
-        return await res.json();
+        return allMovies;
     }
 
     // ==========================================================================
@@ -318,6 +329,11 @@
             track.innerHTML = '<div class="main__loader"><div class="main__spinner"></div></div>';
             const categories = await fetchCategories();
             track.innerHTML = '';
+
+            if (!Array.isArray(categories) || categories.length === 0) {
+                track.innerHTML = '<div class="main__empty-state"><div class="main__empty-title">Категории временно недоступны</div></div>';
+                return;
+            }
 
             categories.forEach(cat => {
                 track.appendChild(createCategoryTile(cat));

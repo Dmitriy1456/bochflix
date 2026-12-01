@@ -2,6 +2,20 @@
 
 **Bochflix** — локальный и сетевой веб-кинохостинг с адаптивным интерфейсом, потоковым вещанием видео через Nginx (`ngx_http_mp4_module`, `Range`-запросы), REST API на **FastAPI** и встроенной CLI-утилитой для управления медиатекой и автоматического извлечения метаданных видеофайлов.
 
+## Commit от 02.12.26 -- JWT-авторизация, IMDb-рейтинги, защита API и чистка репозитория
+
+![commit_logo](screenshots/scrn_0212.png)
+
+> [!TIP]
+> Реализована полноценная система авторизации (`auth/`: JWT HS256 с ротацией ключей, Argon2, HttpOnly refresh-cookie, rate-limiting и отдельная БД `users.db`), фронтенд-модули профиля, входа, cookie-баннера и фоновой анимации (`auth-client.js`, `auth-modal.js`, `profile-modal.js`, `cookie-banner.js`, `dot-wave-bg.js`), автосинхронизация рейтингов IMDb через OMDb API (`rating_sync.py`), middleware ограничения размера тела запроса (`MaxBodySizeMiddleware`), обработка блокировок SQLite, расширенные тесты безопасности и очистка репозитория от мусора.
+
+## Commit от 27.11.26 -- добавление сериалов и видеопроигрывателя
+
+![commit_logo](screenshots/scrn_2711.png)
+
+> [!TIP]
+> В проект внедрён изолированный видеопроигрыватель (`movie.html`, `movie.js`, `movie.css`) с адаптивным стримингом через Nginx (`Range`-запросы и оптимизация MP4 в монолитный faststart), поддержкой PiP, Ambient Mode, ускорением 2x и сохранением прогресса просмотра, а также добавлена полноценная система сериалов: флаг `is_series`, таблица `episodes` с привязкой к сезонам и сериям, соответствующие Pydantic-схемы и REST API эндпоинты для создания и удаления эпизодов.
+
 ---
 
 ## 📸 Скриншоты интерфейса
@@ -37,32 +51,34 @@ flowchart LR
 
 ```text
 gemini-project-2/
+├── auth/                           # Модуль авторизации (JWT HS256, Argon2, cookie, rate-limit)
 ├── backend/                        # Бэкенд на FastAPI
-│   ├── main.py                     # Точка входа FastAPI, CORS, статика в dev, /health
-│   ├── config.py                   # Настройки Pydantic BaseSettings (.env, пути, CORS, порт 8000)
+│   ├── main.py                     # Точка входа FastAPI, CORS, middleware, статика в dev, /health
+│   ├── config.py                   # Настройки Pydantic BaseSettings (.env, пути, CORS, OMDb)
 │   ├── database.py                 # Подключение SQLAlchemy, авто-миграции, seed_default_data
-│   ├── models.py                   # ORM-модели Category и Movie (строго 2 таблицы)
+│   ├── models.py                   # ORM-модели Category, Movie и Episode
 │   ├── schemas.py                  # Pydantic-схемы и транслитерация slugify
 │   ├── routes/
-│   │   └── movies.py               # REST API: категории, фильмы, баннеры, CRUD
+│   │   └── movies.py               # REST API: категории, фильмы, сериалы, баннеры, CRUD
 │   └── utils/
 │       ├── pnr.py                  # Генератор и валидатор 6-значного PNR
 │       ├── category_parser.py      # Отказоустойчивый парсер category_ids
+│       ├── rating_sync.py          # Автообновление рейтингов IMDb через OMDb API
 │       └── video_meta.py           # Извлечение длительности и разрешения видео
+├── db/                             # Схема БД и миграции
+├── docs/                           # Документация проекта и гайды
 ├── front-end/                      # Клиентская часть (Vanilla JS, HTML5, CSS3)
-│   ├── HTML/                       # index.html, catalog.html, information.html, error.html
-│   ├── JS/                         # frontend_loader.js, script.js, catalog.js, information.js
-│   ├── STYLES/                     # style.css, catalog.css, informaton.css, optimize.css, reset.css
+│   ├── HTML/                       # index.html, catalog.html, information.html, movie.html, error.html
+│   ├── JS/                         # frontend_loader.js, script.js, catalog.js, information.js, movie.js, auth-*.js
+│   ├── STYLES/                     # style.css, catalog.css, informaton.css, movie.css, auth-modal.css и др.
 │   ├── IMAGES/                     # Иконки, логотипы и fallback-изображения
 │   └── FONTS/                      # Локальные шрифты
 ├── deploy/
 │   ├── nginx.conf                  # Конфигурация Nginx (:8080) для API, статики и MP4-стриминга
 │   └── snippets/                   # Включаемые CORS-заголовки
-├── data/
-│   └── cinema.db                   # База данных SQLite
+├── data/                           # Локальные базы данных SQLite (не отслеживаются в Git)
 ├── media/                          # Медиахранилище (video/, posters/, banners/, logos/, trailers/, icons/)
-├── tests/
-│   └── test_backend.py             # Автотесты API и утилит (pytest)
+├── tests/                          # Автотесты API, рейтингов и безопасности (pytest)
 ├── manage_db.py                    # Интерактивная CLI-утилита наполнения и управления БД
 ├── remux_to_monolithic.py          # Проверка и перепаковка fMP4 -> монолитный faststart MP4
 ├── migrate_schema.py               # Скрипт миграции схемы БД

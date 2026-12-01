@@ -1,0 +1,75 @@
+-- Идемпотентная схема базы данных пользователей и сессий авторизации.
+-- При каждом подключении в приложении включается PRAGMA foreign_keys = ON;
+-- При создании БД включается PRAGMA journal_mode = WAL;
+-- Таблица фильмов находится в отдельной БД (MOVIES_DB_PATH), поэтому
+-- колонка movie_id хранится без внешнего ключа и проверяется в приложении.
+-- Все временные метки хранятся в UTC в формате ISO 8601 (YYYY-MM-DDTHH:MM:SS.ffffffZ).
+
+CREATE TABLE IF NOT EXISTS Users (
+    UID         TEXT PRIMARY KEY,
+    Login       TEXT NOT NULL,
+    Password    TEXT NOT NULL,
+    Role        TEXT NOT NULL DEFAULT 'User' CHECK (Role IN ('User', 'Admin')),
+    Link_Status TEXT DEFAULT NULL
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_login_nocase
+    ON Users (Login COLLATE NOCASE);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_link_status
+    ON Users (Link_Status)
+    WHERE Link_Status IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS History (
+    UID        TEXT NOT NULL,
+    movie_id   INTEGER NOT NULL,
+    Time_code  INTEGER NOT NULL DEFAULT 0 CHECK (Time_code >= 0),
+    Updated_At TEXT NOT NULL,
+    Finished   INTEGER NOT NULL DEFAULT 0 CHECK (Finished IN (0, 1)),
+    PRIMARY KEY (UID, movie_id),
+    FOREIGN KEY (UID) REFERENCES Users(UID) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS Favorites_Link (
+    UID      TEXT NOT NULL,
+    movie_id INTEGER NOT NULL,
+    Added_At TEXT NOT NULL,
+    PRIMARY KEY (UID, movie_id),
+    FOREIGN KEY (UID) REFERENCES Users(UID) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS Watch_Later (
+    UID      TEXT NOT NULL,
+    movie_id INTEGER NOT NULL,
+    Added_At TEXT NOT NULL,
+    PRIMARY KEY (UID, movie_id),
+    FOREIGN KEY (UID) REFERENCES Users(UID) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS Refresh_Tokens (
+    token_hash  TEXT PRIMARY KEY,
+    uid         TEXT NOT NULL,
+    family_id   TEXT NOT NULL,
+    expires_at  TEXT NOT NULL,
+    revoked_at  TEXT DEFAULT NULL,
+    created_at  TEXT NOT NULL,
+    replaced_by TEXT DEFAULT NULL,
+    FOREIGN KEY (uid) REFERENCES Users(UID) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_refresh_tokens_uid
+    ON Refresh_Tokens (uid);
+
+CREATE INDEX IF NOT EXISTS idx_refresh_tokens_family_id
+    ON Refresh_Tokens (family_id);
+
+CREATE INDEX IF NOT EXISTS idx_refresh_tokens_expires_at
+    ON Refresh_Tokens (expires_at);
+
+CREATE TABLE IF NOT EXISTS Access_Blacklist (
+    jti        TEXT PRIMARY KEY,
+    expires_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_access_blacklist_expires_at
+    ON Access_Blacklist (expires_at);

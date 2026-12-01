@@ -155,6 +155,8 @@
 
     .mobile-rating {
         display: inline-flex !important;
+        align-items: center !important;
+        gap: 5px !important;
         margin-left: 0 !important;
         font-size: .9rem !important;
         font-weight: 900 !important;
@@ -166,6 +168,27 @@
         line-height: 1.2 !important;
         white-space: nowrap !important;
         flex-shrink: 0 !important;
+    }
+
+    .mobile-rating.rating--high {
+        color: #44a844 !important;
+        border-color: rgba(68, 168, 68, 0.5) !important;
+    }
+
+    .mobile-rating.rating--medium {
+        color: #f59e0b !important;
+        border-color: rgba(245, 158, 11, 0.55) !important;
+    }
+
+    .mobile-rating.rating--low {
+        color: #ef4444 !important;
+        border-color: rgba(239, 68, 68, 0.55) !important;
+    }
+
+    .mobile-rating .rating-source-logo {
+        height: 13px;
+        width: auto;
+        overflow: visible;
     }
 
     .main__item-poster-logo {

@@ -13,7 +13,7 @@
 from typing import Optional, List, Dict, Any
 from pathlib import Path
 import shutil
-from sqlalchemy import Column, Integer, String, Float, Text, Boolean, ForeignKey, UniqueConstraint
+from sqlalchemy import Column, Integer, String, Float, Text, Boolean, ForeignKey, UniqueConstraint, Index, text
 from sqlalchemy.orm import declarative_base, relationship
 from sqlalchemy.ext.hybrid import hybrid_property
 
@@ -23,7 +23,11 @@ Base = declarative_base()
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-def resolve_icon_url(icon_path: Optional[str], slug: Optional[str] = "category") -> str:
+def resolve_icon_url(
+    icon_path: Optional[str],
+    slug: Optional[str] = "category",
+    allow_local_copy: bool = True,
+) -> str:
     """
     Преобразует icon_path в корректный веб-URL:
     - Если icon_path пустой/None -> возвращает дефолтный fallback '../IMAGES/icons/bochflix_mini_icon.svg';
@@ -62,20 +66,21 @@ def resolve_icon_url(icon_path: Optional[str], slug: Optional[str] = "category")
     if fe_icon.is_file():
         return f"/images/icons/{fe_icon.name}"
 
-    # Локальный существующий файл на диске
-    p = Path(s).expanduser().resolve()
-    if p.is_file():
-        ext = p.suffix.lower() or ".svg"
-        dest_dir = BASE_DIR / "media" / "icons"
-        dest_dir.mkdir(parents=True, exist_ok=True)
-        dest_name = f"{(slug or 'category')}{ext}"
-        dest_file = dest_dir / dest_name
-        if p != dest_file:
-            try:
-                shutil.copy2(p, dest_file)
-            except Exception:
-                pass
-        return f"/media/icons/{dest_name}"
+    # Локальный существующий файл на диске (разрешено только для доверенного локального CLI, не для HTTP API)
+    if allow_local_copy:
+        p = Path(s).expanduser().resolve()
+        if p.is_file():
+            ext = p.suffix.lower() or ".svg"
+            dest_dir = BASE_DIR / "media" / "icons"
+            dest_dir.mkdir(parents=True, exist_ok=True)
+            dest_name = f"{(slug or 'category')}{ext}"
+            dest_file = dest_dir / dest_name
+            if p != dest_file:
+                try:
+                    shutil.copy2(p, dest_file)
+                except Exception:
+                    pass
+            return f"/media/icons/{dest_name}"
 
     return s if s.startswith("/") else f"/{s}"
 
@@ -150,6 +155,11 @@ class Movie(Base):
     """
 
     __tablename__ = "movies"
+    __table_args__ = (
+        Index("ix_movies_pnr_upper", text("UPPER(pnr)")),
+        Index("ix_movies_hero_banner_id", "is_hero_banner", "id"),
+        Index("ix_movies_category_tag_id", "category_tag", "id"),
+    )
 
     # Основные целевые поля
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
@@ -167,9 +177,9 @@ class Movie(Base):
     logo_url = Column(String(500), nullable=True, default=None)
     trailer = Column(String(500), nullable=True, default=None)
 
-    is_hero_banner = Column(Boolean, nullable=False, default=False)
+    is_hero_banner = Column(Boolean, nullable=False, default=False, index=True)
     is_series = Column(Boolean, nullable=False, default=False)
-    category_tag = Column(String(50), nullable=False, default="none")
+    category_tag = Column(String(50), nullable=False, default="none", index=True)
     category_ids = Column(String(255), nullable=True, default="")
 
     episodes = relationship(
@@ -184,6 +194,11 @@ class Movie(Base):
     banner_mobile_url = Column(String(500), nullable=True)
     trailer_url = Column(String(500), nullable=True)
     rating = Column(Float, nullable=True, default=None)
+    year = Column(Integer, nullable=True, default=None)
+    imdb_id = Column(String(20), nullable=True, default=None, index=True)
+    rating_updated_at = Column(String(64), nullable=True, default=None)
+    rating_manual = Column(Boolean, nullable=False, default=False)
+    rating_last_error = Column(String(500), nullable=True, default=None)
 
     # Гибридные свойства для обратной совместимости с кодом, использующим флаги популярности
     @hybrid_property
@@ -376,6 +391,10 @@ class Movie(Base):
             "is_popular": effective_popular,
             "is_new": bool(self.is_new),
             "rating": self.rating,
+            "year": self.year,
+            "imdb_id": self.imdb_id,
+            "rating_updated_at": self.rating_updated_at,
+            "rating_manual": bool(self.rating_manual),
             "category_id": primary_id,
             "category_name": first_cat_name,
             "category_slug": first_cat_slug,

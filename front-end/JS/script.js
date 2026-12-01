@@ -100,6 +100,32 @@ if (headerMenuBtn && wrapper) {
     const xFor = (i) => baseX() - i * step();
     const currentX = () => new DOMMatrix(getComputedStyle(track).transform).m41;
 
+    const TRAILER_RELEASE_DELAY_MS = 1500;
+    const trailerReleaseTimers = new WeakMap();
+
+    function cancelTrailerRelease(video) {
+        if (!video) return;
+        const timerId = trailerReleaseTimers.get(video);
+        if (timerId) {
+            clearTimeout(timerId);
+            trailerReleaseTimers.delete(video);
+        }
+    }
+
+    function scheduleTrailerRelease(video) {
+        if (!video || !video.tagName || video.tagName.toLowerCase() !== 'video') return;
+        cancelTrailerRelease(video);
+        const timerId = setTimeout(() => {
+            trailerReleaseTimers.delete(video);
+            if (!video.paused) return;
+            try {
+                video.removeAttribute('src');
+                video.load();
+            } catch (_) {}
+        }, TRAILER_RELEASE_DELAY_MS);
+        trailerReleaseTimers.set(video, timerId);
+    }
+
     function updateActiveCard() {
         if (!track) return;
         const cards = [...track.children];
@@ -114,6 +140,7 @@ if (headerMenuBtn && wrapper) {
                     if (video.tagName && video.tagName.toLowerCase() === 'video') {
                         video.pause();
                         video.currentTime = 0;
+                        scheduleTrailerRelease(video);
                     }
                 }
             }
@@ -584,10 +611,14 @@ if (headerMenuBtn && wrapper) {
                     video.play().catch(() => {});
                 }
             } else {
+                cancelTrailerRelease(video);
                 if (isEmbed) {
                     adjustIframeCover(video, poster);
                     showTrailer();
                 } else {
+                    if (!video.getAttribute('src')) {
+                        video.src = videoSrc;
+                    }
                     eliminateVideoBlackBars(video, showTrailer);
                     video.play().catch(() => {});
                 }
@@ -606,6 +637,7 @@ if (headerMenuBtn && wrapper) {
                     if (video.tagName && video.tagName.toLowerCase() === 'video') {
                         video.pause();
                         video.currentTime = 0;
+                        scheduleTrailerRelease(video);
                     }
                 }
             }

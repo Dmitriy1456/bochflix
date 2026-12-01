@@ -583,6 +583,33 @@ body {
     color: #44a844;
     font-weight: 800;
     border-color: rgba(68, 168, 68, 0.35);
+    gap: 6px;
+}
+
+.rating-source-logo {
+    height: 15px;
+    width: auto;
+    display: block;
+    flex-shrink: 0;
+    overflow: visible;
+}
+
+#quality.rating--high,
+.poster-info__item--rating.rating--high {
+    color: #44a844;
+    border-color: rgba(68, 168, 68, 0.35);
+}
+
+#quality.rating--medium,
+.poster-info__item--rating.rating--medium {
+    color: #f59e0b;
+    border-color: rgba(245, 158, 11, 0.45);
+}
+
+#quality.rating--low,
+.poster-info__item--rating.rating--low {
+    color: #ef4444;
+    border-color: rgba(239, 68, 68, 0.45);
 }
 
 .poster-genre__item {
@@ -889,6 +916,7 @@ body {
     font-weight: 600;
     color: white;
     transition: transform .3s ease;
+    z-index: 10;
 }
 
 

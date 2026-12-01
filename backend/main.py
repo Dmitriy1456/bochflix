@@ -1,8 +1,12 @@
 """
 Главная точка входа FastAPI приложения для кинохостинга.
-Настраивает CORS, маршруты, статическую отдачу для режима разработки и инициализацию БД.
+Настраивает CORS, маршруты, защитные middleware, статическую отдачу и инициализацию БД.
 """
 
+import asyncio
+import json
+import logging
+import sqlite3
 import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -12,26 +16,166 @@ BASE_DIR_PATH = Path(__file__).resolve().parent.parent
 if str(BASE_DIR_PATH) not in sys.path:
     sys.path.insert(0, str(BASE_DIR_PATH))
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy.exc import OperationalError as SQLAlchemyOperationalError
 import uvicorn
 
 try:
     from .config import settings, BASE_DIR
     from .database import init_db
     from .routes.movies import router as movies_router
+    from .utils.rating_sync import run_rating_sync_job
 except ImportError:
     from backend.config import settings, BASE_DIR
     from backend.database import init_db
     from backend.routes.movies import router as movies_router
+    from backend.utils.rating_sync import run_rating_sync_job
+from auth.config import get_settings as get_auth_settings
+from auth.dependencies import get_current_uid
+from auth.router import router as auth_module_router
+
+
+class _BodyTooLargeError(Exception):
+    pass
+
+
+class MaxBodySizeMiddleware:
+    """ASGI middleware: ограничивает размер тела запроса (Content-Length и streaming/chunked) до парсинга."""
+
+    def __init__(self, app):
+        self.app = app
+
+    @staticmethod
+    def _limit_for_path(path: str) -> int:
+        auth_cfg = get_auth_settings()
+        if path.startswith("/auth/") or path.startswith("/api/auth/") or path.startswith("/api/v1/auth/"):
+            return auth_cfg.AUTH_MAX_BODY_BYTES
+        if path.startswith("/api/"):
+            return auth_cfg.API_MAX_BODY_BYTES
+        return auth_cfg.AUTH_MAX_BODY_BYTES
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        method = scope.get("method", "GET").upper()
+        if method in ("GET", "HEAD", "OPTIONS"):
+            await self.app(scope, receive, send)
+            return
+
+        max_bytes = self._limit_for_path(scope.get("path", "/"))
+        headers = {k.lower(): v for k, v in scope.get("headers", [])}
+        cl_raw = headers.get(b"content-length")
+        if cl_raw is not None:
+            try:
+                if int(cl_raw.decode("ascii")) > max_bytes:
+                    await self._send_413(send)
+                    return
+            except (ValueError, UnicodeDecodeError):
+                pass
+
+        # Буферизуем поток тела до max_bytes + 1 байт до передачи в FastAPI,
+        # чтобы chunked-потоки без Content-Length тоже отсекались с 413, а не 400.
+        chunks = []
+        total_bytes = 0
+        more_body = True
+        while more_body:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            if message["type"] != "http.request":
+                continue
+            chunk = message.get("body", b"")
+            if chunk:
+                total_bytes += len(chunk)
+                if total_bytes > max_bytes:
+                    await self._send_413(send)
+                    return
+                chunks.append(chunk)
+            more_body = bool(message.get("more_body", False))
+
+        buffered_body = b"".join(chunks)
+        body_sent = False
+
+        async def replay_receive():
+            nonlocal body_sent
+            if not body_sent:
+                body_sent = True
+                return {"type": "http.request", "body": buffered_body, "more_body": False}
+            return await receive()
+
+        await self.app(scope, replay_receive, send)
+
+    @staticmethod
+    async def _send_413(send) -> None:
+        payload = json.dumps(
+            {
+                "detail": {
+                    "code": "payload_too_large",
+                    "message": "Request body exceeds allowed size limit",
+                }
+            }
+        ).encode("utf-8")
+        await send(
+            {
+                "type": "http.response.start",
+                "status": 413,
+                "headers": [
+                    (b"content-type", b"application/json"),
+                    (b"content-length", str(len(payload)).encode("ascii")),
+                    (b"cache-control", b"no-store"),
+                ],
+            }
+        )
+        await send({"type": "http.response.body", "body": payload})
+
+
+logger = logging.getLogger("bochflix.main")
+
+
+async def _rating_sync_worker() -> None:
+    """Фоновый цикл периодического обновления рейтингов (по умолчанию раз в 24 часа)."""
+    # Небольшая задержка при старте, чтобы не тормозить запуск сервера и не дергать сеть в тестах
+    await asyncio.sleep(5)
+    check_interval = min(max(float(settings.RATING_SYNC_INTERVAL_HOURS) * 3600.0, 60.0), 3600.0)
+    while True:
+        try:
+            if settings.OMDB_API_KEY.strip():
+                stats = await asyncio.to_thread(run_rating_sync_job)
+                if stats.get("updated") or stats.get("failed"):
+                    logger.info(
+                        "Синхронизация рейтингов OMDb: updated=%s, failed=%s, skipped=%s",
+                        stats.get("updated", 0),
+                        stats.get("failed", 0),
+                        stats.get("skipped", 0),
+                    )
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Сбой фоновой задачи синхронизации рейтингов")
+        await asyncio.sleep(check_interval)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Жизненный цикл приложения: инициализация БД при старте."""
+    """Жизненный цикл приложения: инициализация БД и фоновая синхронизация рейтингов."""
     init_db()
-    yield
+    sync_task: asyncio.Task | None = None
+    if settings.RATING_SYNC_ENABLED:
+        sync_task = asyncio.create_task(_rating_sync_worker())
+    try:
+        yield
+    finally:
+        if sync_task is not None:
+            sync_task.cancel()
+            try:
+                await sync_task
+            except asyncio.CancelledError:
+                pass
 
 
 app = FastAPI(
@@ -43,29 +187,76 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+app.add_middleware(MaxBodySizeMiddleware)
+
 # Настройка CORS Middleware для беспрепятственных запросов с фронтенда
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization", "Accept", "Origin"],
 )
+
+
+def _db_busy_response() -> JSONResponse:
+    return JSONResponse(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        content={
+            "detail": {
+                "code": "db_busy",
+                "message": "Database is temporarily busy, please retry",
+            }
+        },
+        headers={"Retry-After": "1"},
+    )
+
+
+@app.exception_handler(sqlite3.OperationalError)
+async def sqlite_operational_error_handler(request: Request, exc: sqlite3.OperationalError):
+    msg = str(exc).lower()
+    if "locked" in msg or "busy" in msg:
+        return _db_busy_response()
+    raise exc
+
+
+@app.exception_handler(SQLAlchemyOperationalError)
+async def sqlalchemy_operational_error_handler(request: Request, exc: SQLAlchemyOperationalError):
+    msg = str(exc).lower()
+    if "locked" in msg or "busy" in msg:
+        return _db_busy_response()
+    raise exc
+
 
 # Подключение маршрутов API (поддерживаем оба префикса: /api и /api/v1)
 app.include_router(movies_router, prefix="/api")
 app.include_router(movies_router, prefix="/api/v1")
+app.include_router(auth_module_router, prefix="/auth")
 
-# Раздача статики для режима разработки (постеры, баннеры, тестовые изображения)
-# В продакшене отдачей статики занимается Nginx, но для автономной работы и тестирования
-# с мобильными приложениями (Android) FastAPI умеет отдавать всё напрямую.
+
+# Прямой доступ к полным фильмам через /media/video/ закрыт
+@app.api_route("/media/video/{file_path:path}", methods=["GET", "HEAD"], include_in_schema=False)
+def block_direct_media_video(file_path: str):
+    """Запрещает обход защиты /movie/video/ через статический маршрут /media/video/."""
+    raise HTTPException(status_code=404, detail="Not Found")
+
+
+# Раздача статики для режима разработки (постеры, баннеры, трейлеры)
 if settings.MEDIA_DIR.exists():
     app.mount("/media", StaticFiles(directory=str(settings.MEDIA_DIR)), name="media")
 
-# Раздача видео по пути /movie/video/ для прямой работы без Nginx (Android ExoPlayer)
+# Защищённая раздача видео по пути /movie/video/ при прямой работе без Nginx
 video_dir = settings.MEDIA_DIR / "video"
 if video_dir.exists():
-    app.mount("/movie/video", StaticFiles(directory=str(video_dir)), name="movie_video")
+    _resolved_video_dir = video_dir.resolve()
+
+    @app.api_route("/movie/video/{file_path:path}", methods=["GET", "HEAD"], include_in_schema=False)
+    def stream_protected_movie_video(file_path: str, uid: str = Depends(get_current_uid)):
+        """Отдаёт видеофайл фильма/серии только авторизованному пользователю."""
+        target = (_resolved_video_dir / file_path).resolve()
+        if not target.is_relative_to(_resolved_video_dir) or not target.is_file():
+            raise HTTPException(status_code=404, detail="Video not found")
+        return FileResponse(path=str(target), media_type="video/mp4")
 
 # Также монтируем папку IMAGES из фронтенда для удобства локального тестирования
 frontend_images_dir = BASE_DIR / "front-end" / "IMAGES"
@@ -83,6 +274,7 @@ def root():
         "endpoints": {
             "movies": "/api/v1/movies",
             "banners": "/api/v1/banners",
+            "auth": "/auth",
         },
     }
 
@@ -99,6 +291,10 @@ def run():
         host=settings.HOST,
         port=settings.PORT,
         reload=settings.DEBUG,
+        proxy_headers=True,
+        forwarded_allow_ips="127.0.0.1",
+        timeout_keep_alive=30,
+        limit_concurrency=200,
     )
 
 

@@ -1,0 +1,26 @@
+/* ==============================================================================
+ * BOCHFLIX — MONOCHROME DOT WAVE BACKGROUND (dot-wave-bg.css)
+ * ==============================================================================
+ * Чистый чёрный фон (#000000) с одной спокойной диагональной волной белых точек
+ * для страниц сайта.
+ * ============================================================================== */
+
+body.bf-dot-wave-page {
+    background-color: #000000;
+}
+
+body.bf-dot-wave-page .wrapper,
+body.bf-dot-wave-page > .main {
+    position: relative;
+    z-index: 1;
+}
+
+.bf-dot-wave-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+    display: block;
+}

@@ -1,0 +1,910 @@
+/* ==============================================================================
+ * BOCHFLIX — PROFILE MODAL & USER AVATAR (profile-modal.css)
+ * ==============================================================================
+ * Компактное модальное окно профиля в стиле окна авторизации/регистрации Kino ID
+ * (.auth-modal .profile), с размытием заднего фона и адаптацией под десктоп,
+ * планшеты и мобильные устройства, а также стили буквенного аватара в навигации.
+ * ============================================================================== */
+
+/* Блокировка прокрутки страницы при открытом окне профиля */
+html.profile-modal-open,
+body.profile-modal-open {
+    overflow: hidden !important;
+    overscroll-behavior: none;
+}
+
+body.profile-modal-open {
+    padding-right: var(--profile-scrollbar-comp, 0px);
+}
+
+/* Скрытие кнопки «Войти» после авторизации ------------------------------- */
+.header__right-button.is-auth-hidden,
+.header__right-button[hidden] {
+    display: none !important;
+}
+
+/* Аватар с буквами вместо иконки профиля в шапке и меню ------------------- */
+.header__right-profile {
+    position: relative;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 0.28s ease,
+                border-color 0.28s ease;
+}
+
+.header__right-profile.is-auth-avatar {
+    border-color: rgba(255, 255, 255, 0.9);
+}
+
+.header__right-profile.is-auth-avatar > img {
+    display: none !important;
+}
+
+.bf-avatar-initials {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    font-family: 'Namu', sans-serif;
+    font-size: 1.28rem;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    user-select: none;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
+}
+
+.header__right-profile.is-auth-avatar.is-light-bg .bf-avatar-initials {
+    text-shadow: none;
+}
+
+@media (hover: hover) {
+    .header__right-profile.is-auth-avatar:hover {
+        transform: scale(1.06);
+        box-shadow: 0 0 14px rgba(255, 255, 255, 0.32);
+    }
+}
+
+/* Мини-аватар в боковом меню ("Мой профиль") */
+.aside-item.is-auth-avatar .aside__library-item-img,
+.aside-item.is-auth-avatar .aside__library-item-img--hover {
+    display: none !important;
+}
+
+.bf-aside-avatar {
+    width: 26px;
+    height: 26px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255, 255, 255, 0.85);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Namu', sans-serif;
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    box-sizing: border-box;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+.bf-aside-avatar.is-light-bg {
+    text-shadow: none;
+}
+
+/* Мини-аватар в нижней мобильной панели (.aside__profile--mobile) */
+.aside__profile--mobile.is-auth-avatar {
+    opacity: 0.92;
+}
+
+.aside__profile--mobile.is-auth-avatar > .aside__icon--mobile {
+    display: none !important;
+}
+
+.bf-mobile-avatar {
+    width: 1.7rem;
+    height: 1.7rem;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255, 255, 255, 0.9);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Namu', sans-serif;
+    font-size: 0.68rem;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    box-sizing: border-box;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+.bf-mobile-avatar.is-light-bg {
+    text-shadow: none;
+}
+
+/* Глобальный оверлей окна профиля ----------------------------------------- */
+.profile-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: max(18px, env(safe-area-inset-top, 0px))
+             max(18px, env(safe-area-inset-right, 0px))
+             max(18px, env(safe-area-inset-bottom, 0px))
+             max(18px, env(safe-area-inset-left, 0px));
+    box-sizing: border-box;
+    font-family: 'Namu', sans-serif;
+    color: #ffffff;
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.profile-modal:not(.is-open):not(.is-closing),
+.profile-modal[hidden] {
+    display: none;
+}
+
+.profile-modal.is-closing {
+    pointer-events: none;
+}
+
+.profile-modal__backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    background: rgba(0, 0, 0, 0.58);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    opacity: 0;
+    touch-action: none;
+    transition: opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.profile-modal.is-open .profile-modal__backdrop,
+.profile-modal.is-closing .profile-modal__backdrop {
+    will-change: opacity;
+}
+
+.profile-modal.is-open .profile-modal__backdrop {
+    opacity: 1;
+}
+
+.profile-modal.is-closing .profile-modal__backdrop {
+    opacity: 0;
+}
+
+/* Компактная карточка профиля (Desktop-база) ------------------------------- */
+.profile-modal .profile-card {
+    position: relative;
+    z-index: 1;
+    width: 408px;
+    max-width: 100%;
+    max-height: 100%;
+    margin: auto;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    background: linear-gradient(-45deg, rgba(0, 0, 0, 1) 0%, rgb(10, 10, 10) 50%, rgba(0, 0, 0, 1) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 28px;
+    padding: 24px 26px 24px;
+    box-sizing: border-box;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.78);
+    outline: none;
+    opacity: 0;
+    transform: translate3d(0, 20px, 0) scale(0.96);
+    transition: opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+                transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+                border-color 0.3s ease;
+}
+
+.profile-modal .profile-card::-webkit-scrollbar {
+    display: none;
+}
+
+.profile-modal.is-open .profile-card,
+.profile-modal.is-closing .profile-card {
+    will-change: opacity, transform;
+}
+
+.profile-modal.is-open .profile-card {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+}
+
+.profile-modal.is-closing .profile-card {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.96);
+}
+
+/* Шапка карточки: бренд Kino ID + стрелка выхода */
+.profile-card__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.profile-card__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    opacity: 0.9;
+}
+
+.profile-card__brand-logo {
+    width: auto;
+    height: 1.55rem;
+    display: block;
+}
+
+.profile-card__brand-text {
+    font-size: 1.55rem;
+    font-weight: 600;
+    line-height: 1;
+    color: #ffffff;
+}
+
+.profile-card__close {
+    width: 1.55rem;
+    height: 1.55rem;
+    display: block;
+    cursor: pointer;
+    transform: rotate(180deg);
+    opacity: 0.5;
+    transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.profile-card__close:focus-visible {
+    opacity: 1;
+    outline: 2px solid rgba(255, 255, 255, 0.6);
+    outline-offset: 4px;
+    border-radius: 6px;
+}
+
+/* Центральный блок профиля: аватар + логин + статус */
+.profile-card__hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 12px;
+    padding: 4px 0 2px;
+}
+
+.profile-card__avatar {
+    position: relative;
+    width: 84px;
+    height: 84px;
+    border-radius: 50%;
+    border: 3px solid rgba(255, 255, 255, 0.92);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.58);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    overflow: hidden;
+    transition: background 0.3s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease;
+}
+
+.profile-card__avatar::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.22), transparent 62%);
+    pointer-events: none;
+}
+
+.profile-card__avatar-letters {
+    position: relative;
+    z-index: 1;
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+
+.profile-card__avatar.is-light-bg .profile-card__avatar-letters {
+    text-shadow: none;
+}
+
+.profile-card__identity {
+    min-width: 0;
+    max-width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+}
+
+.profile-card__name {
+    max-width: 100%;
+    font-size: 1.42rem;
+    font-weight: 600;
+    line-height: 1.2;
+    color: #ffffff;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.profile-card__badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.72);
+}
+
+.profile-card__badge-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #34d399;
+    box-shadow: 0 0 8px rgba(52, 211, 153, 0.75);
+}
+
+/* Настройка фона аватара в стиле .input-box ------------------------------- */
+.profile-bg-panel {
+    width: 100%;
+    box-sizing: border-box;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    padding: 12px 14px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    transition: border-color 0.3s ease, background-color 0.3s ease;
+}
+
+.profile-bg-panel__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.profile-bg-panel__label {
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.72);
+}
+
+.profile-bg-panel__random {
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.05);
+    color: rgba(255, 255, 255, 0.85);
+    font-family: inherit;
+    font-size: 0.76rem;
+    font-weight: 600;
+    border-radius: 999px;
+    padding: 4px 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    transition: border-color 0.25s ease, background-color 0.25s ease, color 0.25s ease, transform 0.2s ease;
+}
+
+.profile-bg-panel__random svg {
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
+}
+
+.profile-bg-panel__random:active {
+    transform: scale(0.96);
+}
+
+.profile-bg-panel__random:focus-visible {
+    outline: 2px solid rgba(255, 255, 255, 0.6);
+    outline-offset: 2px;
+}
+
+.profile-bg-swatches {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    justify-items: center;
+    gap: 10px 8px;
+}
+
+.profile-bg-swatch {
+    position: relative;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255, 255, 255, 0.26);
+    padding: 0;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 0.22s ease,
+                border-color 0.22s ease;
+}
+
+.profile-bg-swatch.is-active {
+    border-color: #ffffff;
+    transform: scale(1.12);
+    box-shadow: 0 0 0 2px #090909, 0 0 0 4px #ffffff;
+}
+
+.profile-bg-swatch:focus-visible {
+    outline: 2px solid rgba(255, 255, 255, 0.75);
+    outline-offset: 3px;
+}
+
+/* Кастомный color picker в ряду свотчей */
+.profile-bg-swatch--custom {
+    overflow: hidden;
+    background: conic-gradient(from 0deg, #ff5f6d, #ffc371, #34d399, #38bdf8, #818cf8, #ec4899, #ff5f6d);
+}
+
+.profile-bg-swatch--custom .profile-bg-swatch__custom-inner {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #0a0a0a;
+    border: 1.5px solid rgba(255, 255, 255, 0.75);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #ffffff;
+    pointer-events: none;
+}
+
+.profile-bg-swatch--custom svg {
+    width: 11px;
+    height: 11px;
+}
+
+.profile-bg-swatch__native {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+    border: 0;
+    padding: 0;
+}
+
+/* Разделитель в стиле .profile__line */
+.profile-card__line {
+    width: 100%;
+    height: 1px;
+    flex-shrink: 0;
+    background-color: rgb(54, 54, 54);
+}
+
+/* Кнопки действий профиля -------------------------------------------------- */
+.profile-card__actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.profile-card__btn {
+    width: 100%;
+    height: 48px;
+    border: 0;
+    outline: none;
+    border-radius: 14px;
+    font-family: inherit;
+    font-size: 1.04rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: transform 0.3s ease,
+                box-shadow 0.3s ease,
+                border-color 0.3s ease,
+                background-color 0.3s ease,
+                opacity 0.2s ease;
+}
+
+.profile-card__btn:disabled,
+.profile-card__btn.is-loading {
+    opacity: 0.68;
+    cursor: wait;
+    pointer-events: none;
+    transform: none;
+    box-shadow: none;
+}
+
+.profile-card__btn:focus-visible {
+    outline: 2px solid rgba(255, 255, 255, 0.75);
+    outline-offset: 2px;
+}
+
+.profile-card__btn:not(:disabled):active {
+    transform: scale(0.99);
+}
+
+.profile-card__btn--primary {
+    background-color: #ffffff;
+    color: #000000;
+}
+
+.profile-card__btn--secondary {
+    height: 44px;
+    font-size: 0.94rem;
+    background-color: rgba(255, 255, 255, 0.06);
+    color: rgba(255, 255, 255, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.profile-card__btn-icon {
+    width: 0;
+    height: 1.15rem;
+    opacity: 0;
+    overflow: hidden;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: width 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+                opacity 0.24s ease;
+}
+
+.profile-card__btn-icon svg {
+    width: 1.1rem;
+    height: 1.1rem;
+    flex-shrink: 0;
+}
+
+/* Hover-эффекты строго при поддержке наведения */
+@media (hover: hover) {
+    .profile-modal .profile-card:hover {
+        border-color: rgba(255, 255, 255, 0.5);
+    }
+
+    .profile-card__close:hover {
+        opacity: 1;
+        transform: scale(1.1) rotate(180deg);
+    }
+
+    .profile-bg-panel:hover {
+        border-color: rgba(255, 255, 255, 0.25);
+    }
+
+    .profile-bg-panel__random:hover {
+        border-color: rgba(255, 255, 255, 0.45);
+        background: rgba(255, 255, 255, 0.1);
+        color: #ffffff;
+    }
+
+    .profile-bg-swatch:hover {
+        transform: scale(1.12);
+    }
+
+    .profile-bg-swatch.is-active:hover {
+        transform: scale(1.16);
+    }
+
+    .profile-card__btn--primary:not(:disabled):hover {
+        transform: scale(1.025);
+        box-shadow: 0 0 10px 1px rgba(255, 255, 255, 0.5);
+    }
+
+    .profile-card__btn--primary:not(:disabled):hover .profile-card__btn-icon {
+        width: 1.15rem;
+        opacity: 1;
+    }
+
+    .profile-card__btn--secondary:not(:disabled):hover {
+        transform: scale(1.02);
+        background-color: rgba(255, 255, 255, 0.11);
+        border-color: rgba(255, 255, 255, 0.4);
+    }
+}
+
+/* Адаптация под планшеты и компактные ноутбуки (<= 1279px) ----------------- */
+@media (max-width: 1279px) {
+    .profile-modal .profile-card {
+        width: min(368px, 100%);
+        border-radius: 24px;
+        padding: 22px 20px 20px;
+        gap: 14px;
+    }
+
+    .profile-card__brand-logo {
+        height: 1.4rem;
+    }
+
+    .profile-card__brand-text {
+        font-size: 1.4rem;
+    }
+
+    .profile-card__close {
+        width: 1.4rem;
+        height: 1.4rem;
+    }
+
+    .profile-card__avatar {
+        width: 76px;
+        height: 76px;
+    }
+
+    .profile-card__avatar-letters {
+        font-size: 1.8rem;
+    }
+
+    .profile-card__name {
+        font-size: 1.28rem;
+    }
+
+    .profile-bg-panel {
+        border-radius: 14px;
+        padding: 11px 12px 12px;
+        gap: 10px;
+    }
+
+    .profile-bg-swatch {
+        width: 27px;
+        height: 27px;
+    }
+
+    .profile-card__btn {
+        height: 45px;
+        border-radius: 13px;
+        font-size: 0.98rem;
+    }
+
+    .profile-card__btn--secondary {
+        height: 42px;
+        font-size: 0.88rem;
+    }
+}
+
+/* Адаптация под смартфоны (<= 767px) --------------------------------------- */
+@media (max-width: 767px) {
+    .profile-modal {
+        padding: max(16px, env(safe-area-inset-top, 0px))
+                 max(16px, env(safe-area-inset-right, 0px))
+                 max(16px, env(safe-area-inset-bottom, 0px))
+                 max(16px, env(safe-area-inset-left, 0px));
+    }
+
+    .profile-modal .profile-card {
+        width: min(344px, 100%);
+        border-radius: 22px;
+        padding: 20px 18px 18px;
+        gap: 13px;
+    }
+
+    .profile-card__brand-logo {
+        height: 1.3rem;
+    }
+
+    .profile-card__brand-text {
+        font-size: 1.3rem;
+    }
+
+    .profile-card__close {
+        width: 1.3rem;
+        height: 1.3rem;
+    }
+
+    .profile-card__hero {
+        gap: 10px;
+    }
+
+    .profile-card__avatar {
+        width: 70px;
+        height: 70px;
+        border-width: 2.5px;
+    }
+
+    .profile-card__avatar-letters {
+        font-size: 1.65rem;
+    }
+
+    .profile-card__name {
+        font-size: 1.2rem;
+    }
+
+    .profile-card__badge {
+        font-size: 0.74rem;
+        padding: 3px 10px;
+    }
+
+    .profile-bg-panel {
+        border-radius: 14px;
+        padding: 10px 12px 12px;
+    }
+
+    .profile-bg-panel__label {
+        font-size: 0.82rem;
+    }
+
+    .profile-bg-swatches {
+        gap: 10px 6px;
+    }
+
+    .profile-bg-swatch {
+        width: 30px;
+        height: 30px;
+    }
+
+    .profile-card__btn {
+        height: 44px;
+        border-radius: 12px;
+        font-size: 0.96rem;
+    }
+
+    .profile-card__btn--secondary {
+        height: 42px;
+        font-size: 0.86rem;
+    }
+}
+
+/* Стандартные и узкие смартфоны (<= 540px) --------------------------------- */
+@media (max-width: 540px) {
+    .profile-modal .profile-card {
+        width: min(322px, 100%);
+        border-radius: 20px;
+        padding: 18px 15px 16px;
+        gap: 12px;
+    }
+
+    .profile-card__avatar {
+        width: 66px;
+        height: 66px;
+    }
+
+    .profile-card__avatar-letters {
+        font-size: 1.52rem;
+    }
+
+    .profile-card__name {
+        font-size: 1.14rem;
+    }
+
+    .profile-bg-swatch {
+        width: 28px;
+        height: 28px;
+    }
+
+    .profile-card__btn {
+        height: 42px;
+        border-radius: 11px;
+        font-size: 0.93rem;
+    }
+
+    .profile-card__btn--secondary {
+        height: 40px;
+        font-size: 0.84rem;
+    }
+}
+
+/* Ультра-узкие экраны (<= 350px) ------------------------------------------- */
+@media (max-width: 350px) {
+    .profile-modal {
+        padding: 10px;
+    }
+
+    .profile-modal .profile-card {
+        width: 100%;
+        border-radius: 18px;
+        padding: 16px 12px 14px;
+    }
+
+    .profile-bg-swatch {
+        width: 25px;
+        height: 25px;
+    }
+}
+
+/* Невысокие экраны и альбомная ориентация (max-height: 540px) -------------- */
+@media (max-height: 540px) {
+    .profile-modal {
+        padding: max(10px, env(safe-area-inset-top, 0px))
+                 max(12px, env(safe-area-inset-right, 0px))
+                 max(10px, env(safe-area-inset-bottom, 0px))
+                 max(12px, env(safe-area-inset-left, 0px));
+    }
+
+    .profile-modal .profile-card {
+        width: min(410px, 100%);
+        border-radius: 20px;
+        padding: 14px 16px 14px;
+        gap: 10px;
+    }
+
+    .profile-card__hero {
+        flex-direction: row;
+        text-align: left;
+        justify-content: flex-start;
+        gap: 14px;
+        padding: 0;
+    }
+
+    .profile-card__avatar {
+        width: 58px;
+        height: 58px;
+    }
+
+    .profile-card__avatar-letters {
+        font-size: 1.38rem;
+    }
+
+    .profile-card__identity {
+        align-items: flex-start;
+    }
+
+    .profile-bg-panel {
+        padding: 9px 12px 10px;
+        gap: 8px;
+    }
+
+    .profile-bg-swatches {
+        grid-template-columns: repeat(10, minmax(0, 1fr));
+        gap: 6px;
+    }
+
+    .profile-bg-swatch {
+        width: 24px;
+        height: 24px;
+    }
+
+    .profile-card__actions {
+        flex-direction: row;
+        gap: 8px;
+    }
+
+    .profile-card__btn {
+        height: 40px;
+        font-size: 0.88rem;
+        border-radius: 11px;
+    }
+
+    .profile-card__btn--secondary {
+        font-size: 0.78rem;
+        padding: 0 10px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .profile-modal__backdrop,
+    .profile-modal .profile-card,
+    .profile-card__avatar,
+    .profile-card__btn,
+    .profile-card__btn-icon,
+    .profile-bg-swatch,
+    .header__right-profile {
+        transition-duration: 0.01s !important;
+        transition-delay: 0s !important;
+    }
+}

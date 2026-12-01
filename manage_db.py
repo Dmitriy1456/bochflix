@@ -20,6 +20,14 @@ from backend.config import BASE_DIR, settings
 from backend.database import SessionLocal, init_db
 from backend.models import Movie, Category, Episode, resolve_icon_url
 from backend.utils.pnr import generate_pnr, is_valid_pnr, PNR_ALPHABET, PNR_LENGTH
+from backend.utils.rating_sync import (
+    extract_imdb_id,
+    fetch_omdb_by_id,
+    search_omdb,
+    sync_movie_rating,
+    sync_stale_ratings,
+    utc_now_iso,
+)
 from backend.utils.video_meta import (
     extract_video_metadata,
     format_duration,
@@ -397,6 +405,114 @@ def add_episodes_to_existing_series(pnr: Optional[str] = None):
         db.close()
 
 
+def _prompt_manual_rating(prompt_text: str = "\nРейтинг (например, 8.5) [Enter для пропуска]: ") -> Optional[float]:
+    """Безопасный ручной ввод оценки в диапазоне 0.0..10.0."""
+    while True:
+        raw = input(prompt_text).strip()
+        if not raw:
+            return None
+        try:
+            val = round(float(raw.replace(",", ".")), 1)
+        except ValueError:
+            print("  [!] Введите число от 0.0 до 10.0 или нажмите Enter для пропуска.")
+            continue
+        if 0.0 <= val <= 10.0:
+            return val
+        print("  [!] Рейтинг должен быть от 0.0 до 10.0.")
+
+
+def _prompt_manual_year(prompt_text: str = "Год выпуска (например, 2024) [Enter для пропуска]: ") -> Optional[int]:
+    """Безопасный ручной ввод года выпуска в диапазоне 1888..2100."""
+    while True:
+        raw = input(prompt_text).strip()
+        if not raw:
+            return None
+        if raw.isdigit() and 1888 <= int(raw) <= 2100:
+            return int(raw)
+        print("  [!] Введите год из 4 цифр (1888..2100) или нажмите Enter для пропуска.")
+
+
+def _prompt_imdb_and_rating(
+    default_query: str = "",
+    is_series: bool = False,
+) -> Tuple[Optional[str], Optional[float], Optional[int], Optional[str], bool]:
+    """
+    Интерактивно привязывает IMDb ID и подтягивает рейтинг и год через OMDb API.
+    Возвращает: (imdb_id, rating, year, rating_updated_at, rating_manual).
+    """
+    print("\n--- РЕЙТИНГ, ГОД И ПРИВЯЗКА IMDb (OMDb API) ---")
+    print("  Можно ввести IMDb ID (например tt0468569), ссылку на imdb.com")
+    print("  или название на английском для поиска (или Enter для пропуска).")
+
+    while True:
+        raw = input("IMDb ID / ссылка / англ. название [Enter для пропуска]: ").strip()
+        if not raw:
+            rating = _prompt_manual_rating("Рейтинг вручную (например, 8.5) [Enter для пропуска]: ")
+            year = _prompt_manual_year()
+            return None, rating, year, None, bool(rating is not None)
+
+        direct_id = extract_imdb_id(raw)
+        selected_id = direct_id
+
+        if not selected_id:
+            if not settings.OMDB_API_KEY.strip():
+                print("  [!] OMDB_API_KEY не задан в .env — поиск по названию недоступен.")
+                print("  [i] Введите IMDb ID вида tt0468569 или нажмите Enter для ручного ввода.")
+                continue
+
+            print(f"  [*] Поиск в OMDb: '{raw}'...")
+            candidates, search_err = search_omdb(raw, is_series=is_series, limit=5)
+            if search_err or not candidates:
+                print(f"  [!] OMDb не нашёл вариантов: {search_err or 'пустой результат'}.")
+                retry = input("  Попробовать другой запрос/ID? (y/n) [n]: ").strip().lower()
+                if retry in ("y", "yes", "д", "да"):
+                    continue
+                rating = _prompt_manual_rating("Рейтинг вручную (например, 8.5) [Enter для пропуска]: ")
+                year = _prompt_manual_year()
+                return None, rating, year, None, bool(rating is not None)
+
+            print("  Найденные варианты в OMDb:")
+            for idx, cand in enumerate(candidates, start=1):
+                print(f"    {idx}) {cand.title} ({cand.year}, {cand.media_type}) [{cand.imdb_id}]")
+            print("    0) Не выбирать / ввести вручную")
+
+            pick = input(f"  Выберите номер (0-{len(candidates)}) [1]: ").strip() or "1"
+            if pick == "0":
+                rating = _prompt_manual_rating("Рейтинг вручную (например, 8.5) [Enter для пропуска]: ")
+                year = _prompt_manual_year()
+                return None, rating, year, None, bool(rating is not None)
+            if not pick.isdigit() or not (1 <= int(pick) <= len(candidates)):
+                print("  [!] Некорректный выбор, попробуйте снова.")
+                continue
+            selected_id = candidates[int(pick) - 1].imdb_id
+
+        # Есть selected_id (`tt...`)
+        if not settings.OMDB_API_KEY.strip():
+            print(f"  [!] OMDB_API_KEY не задан в .env. IMDb ID '{selected_id}' будет сохранён для автообновления позже.")
+            rating = _prompt_manual_rating("Временный рейтинг вручную [Enter для пропуска]: ")
+            year = _prompt_manual_year()
+            return selected_id, rating, year, None, False
+
+        print(f"  [*] Запрос рейтинга и года IMDb для {selected_id}...")
+        res = fetch_omdb_by_id(selected_id)
+        if res.ok and res.rating is not None:
+            title_info = f" ({res.title})" if res.title else ""
+            year_info = f", год: \033[1;32m{res.year}\033[0m" if res.year is not None else ", год: не указан"
+            print(f"  \033[1;32m[+]\033[0m Получен рейтинг IMDb{title_info}: \033[1;32m{res.rating}\033[0m{year_info}")
+            year_val = res.year if res.year is not None else _prompt_manual_year()
+            return res.imdb_id or selected_id, res.rating, year_val, utc_now_iso(), False
+
+        print(f"  \033[1;33m[!]\033[0m Не удалось получить оценку из OMDb ({res.error}).")
+        print(f"  [i] IMDb ID '{selected_id}' сохранён — бэкенд автоматически подтянет данные при следующем обновлении.")
+        rating = _prompt_manual_rating("Временный рейтинг вручную [Enter для пропуска]: ")
+        if res.year is not None:
+            print(f"  [+] Год выпуска из OMDb: {res.year}")
+            year_val = res.year
+        else:
+            year_val = _prompt_manual_year()
+        return selected_id, rating, year_val, None, False
+
+
 def interactive_add_movie():
     """Пошаговый мастер добавления фильма или сериала."""
     init_db()
@@ -552,9 +668,11 @@ def interactive_add_movie():
         }
         category_tag = tag_map.get(tag_choice.lower(), "none")
 
-        # Опциональные поля
-        rating_input = input("\nРейтинг фильма (например, 8.5) [Enter для пропуска]: ").strip()
-        rating = float(rating_input) if rating_input else None
+        # Автоподтягивание рейтинга и года через OMDb API (IMDb) или ручной ввод
+        imdb_id, rating, year, rating_updated_at, rating_manual = _prompt_imdb_and_rating(
+            default_query=title,
+            is_series=is_series,
+        )
 
         # ----------------------------------------------------------------------
         # ШАГ 6. Предпоказ и сохранение в БД
@@ -579,6 +697,8 @@ def interactive_add_movie():
         print(f" Логотип фильма:          {logo_url or '— не указан (будет текстовый заголовок) —'}")
         print(f" Трейлер фильма:          {trailer_url or '— не указан —'}")
         print("-" * 74)
+        print(f" IMDb ID:                 {imdb_id or '— не привязан —'}")
+        print(f" Год выпуска:             {year if year is not None else 'NULL'}")
         print(f" Рейтинг:                 {rating if rating is not None else 'NULL'}")
         print("=" * 74)
 
@@ -617,6 +737,10 @@ def interactive_add_movie():
                 is_series=is_series,
                 category_tag=category_tag,
                 rating=rating,
+                year=year,
+                imdb_id=imdb_id,
+                rating_updated_at=rating_updated_at,
+                rating_manual=rating_manual,
                 logo_url=logo_url,
                 trailer=trailer_url,
                 trailer_url=trailer_url,
@@ -734,7 +858,12 @@ def show_movie(pnr: str):
         print(f" Название:               {movie.title}")
         print(f" Длительность:           {movie.duration}")
         print(f" Качество/Разрешение:    {movie.quality}")
+        print(f" Год выпуска:            {movie.year if movie.year is not None else 'NULL'}")
         print(f" Рейтинг:                {movie.rating if movie.rating is not None else 'NULL'}")
+        print(f" IMDb ID:                {movie.imdb_id or '— не привязан —'}")
+        print(f" Обновление рейтинга:    {movie.rating_updated_at or '— никогда —'} (ручной: {'да' if movie.rating_manual else 'нет'})")
+        if movie.rating_last_error:
+            print(f" Ошибка синхр. рейтинга: \033[1;33m{movie.rating_last_error}\033[0m")
         print(f" Статус (category_tag):  \033[1;33m{movie.category_tag}\033[0m")
         print(f" В промо-слайдере:       {'ДА (is_hero_banner = True)' if movie.is_hero_banner else 'нет'}")
         print(f" Категории:              {', '.join(data.get('category_names') or [])} (IDs: {movie.parsed_category_ids})")
@@ -910,6 +1039,106 @@ def manage_category_icon():
         db.close()
 
 
+def sync_ratings_cli(force: bool = False, pnr: Optional[str] = None) -> None:
+    """Синхронизирует рейтинги фильмов и сериалов через OMDb API."""
+    init_db()
+    if not settings.OMDB_API_KEY.strip():
+        print("\n[!] OMDB_API_KEY не задан в .env — добавьте OMDB_API_KEY=<ваш_ключ> для синхронизации.\n")
+        return
+
+    db = SessionLocal()
+    try:
+        stats = sync_stale_ratings(db, force=force, pnr=pnr)
+        print(
+            f"\n[+] Синхронизация рейтингов завершена: "
+            f"всего={stats['total']}, обновлено={stats['updated']}, "
+            f"ошибок={stats['failed']}, пропущено={stats['skipped']}\n"
+        )
+    finally:
+        db.close()
+
+
+def set_imdb_id_cli(pnr: str, raw_imdb: str) -> None:
+    """Привязывает IMDb ID к существующей записи и сразу пытается подтянуть рейтинг."""
+    init_db()
+    clean_id = extract_imdb_id(raw_imdb)
+    if not clean_id:
+        print(f"\n[X] Некорректный IMDb ID: '{raw_imdb}'. Ожидается формат 'tt0468569' или ссылка IMDb.\n")
+        return
+
+    db = SessionLocal()
+    try:
+        clean_pnr = pnr.strip().upper()
+        movie = db.query(Movie).filter(Movie.pnr == clean_pnr).first()
+        if not movie:
+            print(f"\n[X] Фильм/сериал с PNR '{clean_pnr}' не найден.\n")
+            return
+
+        movie.imdb_id = clean_id
+        movie.rating_manual = False
+        db.commit()
+        print(f"\n[+] Для '{movie.title}' [{movie.pnr}] сохранён IMDb ID: {clean_id}")
+
+        if settings.OMDB_API_KEY.strip():
+            status = sync_movie_rating(db, movie)
+            db.refresh(movie)
+            if status == "updated":
+                print(f"[+] Обновлено из OMDb: рейтинг={movie.rating}, год={movie.year}\n")
+            else:
+                print(
+                    f"[!] Не удалось сразу обновить рейтинг ({movie.rating_last_error}). "
+                    f"Старые данные сохранены (rating={movie.rating}, year={movie.year}).\n"
+                )
+        else:
+            print("[i] OMDB_API_KEY не задан в .env — рейтинг подтянется после указания ключа.\n")
+    finally:
+        db.close()
+
+
+def manage_ratings_interactive() -> None:
+    """Интерактивное меню управления IMDb ID и синхронизацией рейтингов."""
+    init_db()
+    print("\n--- УПРАВЛЕНИЕ РЕЙТИНГАМИ (OMDb / IMDb) ---")
+    print("  1) Обновить устаревшие рейтинги (старше 24 ч)")
+    print("  2) Принудительно обновить все рейтинги с привязанным IMDb ID")
+    print("  3) Привязать IMDb ID к существующему фильму/сериалу по PNR")
+    print("  0) Назад")
+    sub = input("Ваш выбор: ").strip()
+    if sub == "1":
+        sync_ratings_cli(force=False)
+    elif sub == "2":
+        sync_ratings_cli(force=True)
+    elif sub == "3":
+        pnr = input("Введите 6-значный PNR: ").strip().upper()
+        if not pnr:
+            return
+        db = SessionLocal()
+        try:
+            movie = db.query(Movie).filter(Movie.pnr == pnr).first()
+            if not movie:
+                print(f"\n[X] Фильм/сериал с PNR '{pnr}' не найден.\n")
+                return
+            print(f"Выбран: {movie.title} [{movie.pnr}] (текущий рейтинг={movie.rating}, год={movie.year}, imdb_id={movie.imdb_id})")
+            imdb_id, rating, year, updated_at, rating_manual = _prompt_imdb_and_rating(
+                default_query=movie.title,
+                is_series=bool(movie.is_series),
+            )
+            if imdb_id:
+                movie.imdb_id = imdb_id
+            if rating is not None:
+                movie.rating = rating
+            if year is not None:
+                movie.year = year
+            if updated_at:
+                movie.rating_updated_at = updated_at
+                movie.rating_last_error = None
+            movie.rating_manual = rating_manual
+            db.commit()
+            print(f"\n[+] Обновлено: imdb_id={movie.imdb_id}, rating={movie.rating}, year={movie.year}, manual={movie.rating_manual}\n")
+        finally:
+            db.close()
+
+
 def main_interactive_menu():
     """Главное интерактивное меню."""
     print_banner()
@@ -924,6 +1153,7 @@ def main_interactive_menu():
         print("  7) Удалить фильм/сериал по PNR (с опцией очистки файлов с диска)")
         print("  8) Настроить / изменить иконку категории")
         print("  9) Инициализировать / проверить таблицы БД и выполнить миграцию")
+        print(" 10) Привязать IMDb ID или синхронизировать рейтинги (OMDb API)")
         print("  0) Выход")
 
         try:
@@ -955,6 +1185,8 @@ def main_interactive_menu():
         elif choice == "9":
             init_db()
             print("\n[+] Таблицы базы данных и миграции успешно проверены.\n")
+        elif choice == "10":
+            manage_ratings_interactive()
         elif choice in ("0", "q", "exit"):
             print("Работа завершена.")
             break
@@ -986,6 +1218,14 @@ def main():
     delete_parser = subparsers.add_parser("delete", help="Удалить фильм/сериал по PNR")
     delete_parser.add_argument("pnr", type=str, help="6-значный PNR")
 
+    sync_parser = subparsers.add_parser("sync-ratings", help="Синхронизировать рейтинги из OMDb API")
+    sync_parser.add_argument("--force", action="store_true", help="Обновить даже свежие рейтинги")
+    sync_parser.add_argument("--pnr", type=str, default=None, help="Обновить только запись с указанным PNR")
+
+    imdb_parser = subparsers.add_parser("set-imdb", help="Привязать IMDb ID к фильму/сериалу и обновить рейтинг")
+    imdb_parser.add_argument("pnr", type=str, help="6-значный PNR")
+    imdb_parser.add_argument("imdb_id", type=str, help="IMDb ID (например tt0468569) или URL")
+
     args = parser.parse_args()
 
     if args.command == "add":
@@ -1007,6 +1247,10 @@ def main():
         update_movie_media_interactive(args.pnr)
     elif args.command == "delete":
         delete_movie_by_pnr(args.pnr)
+    elif args.command == "sync-ratings":
+        sync_ratings_cli(force=args.force, pnr=args.pnr)
+    elif args.command == "set-imdb":
+        set_imdb_id_cli(args.pnr, args.imdb_id)
     else:
         main_interactive_menu()
 

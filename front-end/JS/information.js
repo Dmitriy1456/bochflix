@@ -341,7 +341,47 @@
         }
 
         // 4. Метаданные (рейтинг, год, длительность, качество)
-        const ratingStr = movie.rating != null ? Number(movie.rating).toFixed(1) : '10.0';
+        const ratingNum = movie.rating != null ? Number(movie.rating) : 10.0;
+        const ratingStr = Number.isFinite(ratingNum) ? ratingNum.toFixed(1) : '10.0';
+        const ratingToneClass =
+            !Number.isFinite(ratingNum) || ratingNum >= 7.0
+                ? 'rating--high'
+                : ratingNum >= 5.0
+                    ? 'rating--medium'
+                    : 'rating--low';
+        const createImdbLogoSvg = () => {
+            const svgNs = 'http://www.w3.org/2000/svg';
+            const svg = document.createElementNS(svgNs, 'svg');
+            svg.setAttribute('viewBox', '0 0 56 22');
+            svg.setAttribute('class', 'rating-source-logo');
+            svg.setAttribute('aria-hidden', 'true');
+
+            const textEl = document.createElementNS(svgNs, 'text');
+            textEl.setAttribute('x', '28');
+            textEl.setAttribute('y', '11.5');
+            textEl.setAttribute('text-anchor', 'middle');
+            textEl.setAttribute('dominant-baseline', 'central');
+            textEl.setAttribute('fill', 'currentColor');
+            textEl.setAttribute('font-family', "Impact, 'Arial Black', 'Helvetica Neue', Arial, sans-serif");
+            textEl.setAttribute('font-size', '20');
+            textEl.setAttribute('font-weight', '900');
+            textEl.setAttribute('letter-spacing', '-0.4');
+            textEl.textContent = 'IMDb';
+
+            svg.appendChild(textEl);
+            return svg;
+        };
+        const renderRatingPill = (el) => {
+            if (!el) return;
+            el.classList.remove('rating--high', 'rating--medium', 'rating--low');
+            el.classList.add(ratingToneClass);
+            el.setAttribute('title', 'Рейтинг IMDb');
+
+            const scoreSpan = document.createElement('span');
+            scoreSpan.className = 'rating-value';
+            scoreSpan.textContent = ratingStr;
+            el.replaceChildren(createImdbLogoSvg(), scoreSpan);
+        };
         const yearStr = movie.year ? String(movie.year) : '2024';
         const durationStr = movie.duration || '2 ч';
         const qualityStr = movie.quality || 'FHD';
@@ -351,7 +391,7 @@
         const dYear = document.querySelector('.main__top-data--info .main__info--year');
         const dDuration = document.querySelector('.main__top-data--info .main__info--duration');
         const dQuality = document.querySelector('.main__top-data--info .main__info--quality');
-        if (dRating) dRating.textContent = ratingStr;
+        renderRatingPill(dRating);
         if (dYear) dYear.textContent = yearStr;
         if (dDuration) dDuration.textContent = durationStr;
         if (dQuality) dQuality.textContent = qualityStr;
@@ -361,7 +401,7 @@
         const mYear = document.querySelector('.main__data--mobile .main__info--year');
         const mDuration = document.querySelector('.main__data--mobile .main__info--duration');
         const mQuality = document.querySelector('.main__data--mobile .main__info--quality');
-        if (mRating) mRating.textContent = ratingStr;
+        renderRatingPill(mRating);
         if (mYear) mYear.textContent = yearStr;
         if (mDuration) mDuration.textContent = durationStr;
         if (mQuality) mQuality.textContent = qualityStr;
@@ -373,91 +413,133 @@
         }
 
         // 6. Блок подробной информации внизу (.main__description)
+        const isSeries = Boolean(movie.is_series);
+        const typeBadge = document.getElementById('info-type-badge');
+        if (typeBadge) {
+            typeBadge.textContent = isSeries ? 'О сериале' : 'О фильме';
+        }
+
         const descItems = document.querySelectorAll('.main__description--item');
         // Описание
         if (descItems[0]) {
             const descText = descItems[0].querySelector('.main__description--text');
             if (descText) descText.textContent = movie.description || 'Описание отсутствует.';
         }
-        // Жанры (подчеркнутые и кликабельные ссылки на страницу жанра в каталоге)
+
+        function formatGenreCount(count) {
+            const mod10 = count % 10;
+            const mod100 = count % 100;
+            if (mod10 === 1 && mod100 !== 11) return `${count} жанр`;
+            if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${count} жанра`;
+            return `${count} жанров`;
+        }
+
+        function createGenrePill(label, href) {
+            const a = document.createElement('a');
+            a.href = href;
+            a.className = 'main__description--genre-link info-genre-pill';
+
+            const text = document.createElement('span');
+            text.className = 'info-genre-pill__label';
+            text.textContent = label;
+
+            const arrow = document.createElement('span');
+            arrow.className = 'info-genre-pill__arrow';
+            arrow.setAttribute('aria-hidden', 'true');
+            arrow.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"><line x1="4.5" y1="12" x2="19.5" y2="12"></line><polyline points="12.5 5 19.5 12 12.5 19"></polyline></svg>';
+
+            a.append(text, arrow);
+            a.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                window.location.href = href;
+            });
+            return a;
+        }
+
+        // Жанры (кликабельные плашки в стиле Kino ID)
         if (descItems[1]) {
             const genresText = descItems[1].querySelector('.main__description--text');
             if (genresText) {
-                genresText.innerHTML = '';
+                genresText.replaceChildren();
                 const categoryList = Array.isArray(movie.categories) && movie.categories.length > 0
                     ? movie.categories
                     : (Array.isArray(movie.category_names) ? movie.category_names.map(name => ({ name, title: name, slug: name })) : []);
 
+                const genreItems = [];
                 if (categoryList.length > 0) {
-                    categoryList.forEach((catItem, idx) => {
+                    categoryList.forEach((catItem) => {
                         const name = typeof catItem === 'string' ? catItem : (catItem.title || catItem.name);
                         const slugOrId = typeof catItem === 'string' ? catItem : (catItem.slug || catItem.id || name);
-
-                        const a = document.createElement('a');
-                        a.href = `catalog.html?genre=${encodeURIComponent(slugOrId)}`;
-                        a.className = 'main__description--genre-link';
-                        a.textContent = name;
-                        a.style.textDecoration = 'underline';
-                        a.style.color = 'inherit';
-                        a.style.cursor = 'pointer';
-                        a.addEventListener('click', (e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            window.location.href = `catalog.html?genre=${encodeURIComponent(slugOrId)}`;
-                        });
-                        genresText.appendChild(a);
-
-                        if (idx < categoryList.length - 1) {
-                            genresText.appendChild(document.createTextNode(', '));
+                        if (name) {
+                            genreItems.push({
+                                label: name,
+                                href: `catalog.html?genre=${encodeURIComponent(slugOrId)}`,
+                            });
                         }
                     });
                 } else if (movie.categories_str) {
-                    const rawList = movie.categories_str.split(',').map(s => s.trim()).filter(Boolean);
-                    rawList.forEach((rawItem, idx) => {
-                        const a = document.createElement('a');
-                        a.href = `catalog.html?genre=${encodeURIComponent(rawItem)}`;
-                        a.className = 'main__description--genre-link';
-                        a.textContent = rawItem;
-                        a.style.textDecoration = 'underline';
-                        a.style.color = 'inherit';
-                        a.style.cursor = 'pointer';
-                        a.addEventListener('click', (e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            window.location.href = `catalog.html?genre=${encodeURIComponent(rawItem)}`;
+                    movie.categories_str
+                        .split(',')
+                        .map(s => s.trim())
+                        .filter(Boolean)
+                        .forEach((rawItem) => {
+                            genreItems.push({
+                                label: rawItem,
+                                href: `catalog.html?genre=${encodeURIComponent(rawItem)}`,
+                            });
                         });
-                        genresText.appendChild(a);
-                        if (idx < rawList.length - 1) {
-                            genresText.appendChild(document.createTextNode(', '));
-                        }
+                }
+
+                if (genreItems.length === 0) {
+                    genreItems.push({
+                        label: isSeries ? 'Сериалы' : 'Фильмы',
+                        href: 'catalog.html',
                     });
-                } else {
-                    const a = document.createElement('a');
-                    a.href = 'catalog.html';
-                    a.className = 'main__description--genre-link';
-                    a.textContent = 'Фильмы';
-                    a.style.textDecoration = 'underline';
-                    a.style.color = 'inherit';
-                    a.style.cursor = 'pointer';
-                    a.addEventListener('click', (e) => {
-                        e.preventDefault();
-                        window.location.href = 'catalog.html';
-                    });
-                    genresText.appendChild(a);
+                }
+
+                genreItems.forEach(({ label, href }) => {
+                    genresText.appendChild(createGenrePill(label, href));
+                });
+
+                const genresCountBadge = document.getElementById('info-genres-count');
+                if (genresCountBadge) {
+                    genresCountBadge.textContent = formatGenreCount(genreItems.length);
                 }
             }
         }
-        // Сюжет (#plot-text)
+
+        // Сюжет (#plot-text) с аккуратным разбиением на абзацы и подзаголовки
         const plotEl = document.querySelector('#plot-text .main__description--text');
         if (plotEl) {
-            plotEl.textContent = movie.plot || movie.description || 'Сюжет фильма скоро будет дополнен.';
+            const rawPlot = movie.plot || movie.description || (
+                isSeries ? 'Сюжет сериала скоро будет дополнен.' : 'Сюжет фильма скоро будет дополнен.'
+            );
+            const lines = String(rawPlot)
+                .split(/\r?\n/)
+                .map(line => line.trim())
+                .filter(Boolean);
+
+            const fragment = document.createDocumentFragment();
+            lines.forEach((line, idx) => {
+                const isSubheading =
+                    idx + 1 < lines.length &&
+                    line.length <= 65 &&
+                    !/[.!?,:;…»"']$/.test(line) &&
+                    lines[idx + 1].length > line.length;
+
+                const el = document.createElement(isSubheading ? 'h3' : 'p');
+                el.className = isSubheading ? 'info-plot__subheading' : 'info-plot__paragraph';
+                el.textContent = line;
+                fragment.appendChild(el);
+            });
+            plotEl.replaceChildren(fragment);
         }
 
         // 7. Настройка кнопок «Смотреть» и блока серий для сериалов
         const mainEl = document.querySelector('.main');
         const watchDesktop = document.querySelector('.main__top-btn--watch');
         const watchMobile = document.querySelector('.main__top--mobile-play');
-        const isSeries = Boolean(movie.is_series);
 
         if (isSeries) {
             if (mainEl) mainEl.classList.add('is-series-page');

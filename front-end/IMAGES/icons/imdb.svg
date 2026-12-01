@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="56" height="22" viewBox="0 0 56 22" role="img" aria-label="IMDb">
+    <text
+        x="28"
+        y="11.5"
+        text-anchor="middle"
+        dominant-baseline="central"
+        fill="#FFFFFF"
+        font-family="Impact, 'Arial Black', 'Helvetica Neue', Arial, sans-serif"
+        font-size="20"
+        font-weight="900"
+        letter-spacing="-0.4"
+    >IMDb</text>
+</svg>

@@ -15,7 +15,7 @@ import sys
 import logging
 from pathlib import Path
 from typing import List, Optional, Dict, Tuple
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi import APIRouter, Depends, HTTPException, Path as PathParam, Query, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
@@ -78,10 +78,16 @@ def _generate_unique_pnr(db: Session, max_attempts: int = 50) -> str:
     )
 
 
+def _get_categories_ordered(db: Session) -> Tuple[List[Category], Dict[int, Category]]:
+    """Выполняет одиночную выборку всех категорий на запрос."""
+    cats = db.query(Category).order_by(Category.id.asc()).all()
+    return cats, {c.id: c for c in cats}
+
+
 def _get_categories_lookup(db: Session) -> Dict[int, Category]:
     """Возвращает кэш всех категорий по ID."""
-    cats = db.query(Category).all()
-    return {c.id: c for c in cats}
+    _, lookup = _get_categories_ordered(db)
+    return lookup
 
 
 def _generate_unique_slug(db: Session, base_slug: str, exclude_id: Optional[int] = None) -> str:
@@ -103,6 +109,7 @@ def get_or_create_category(
     name: str,
     slug: Optional[str] = None,
     icon_path: Optional[str] = None,
+    allow_local_copy: bool = True,
 ) -> Tuple[Category, bool]:
     """
     Поиск или создание категории:
@@ -130,7 +137,7 @@ def get_or_create_category(
     if existing:
         # Если передан icon_path, обновляем путь
         if icon_path:
-            norm_icon = resolve_icon_url(icon_path, slug=existing.slug)
+            norm_icon = resolve_icon_url(icon_path, slug=existing.slug, allow_local_copy=allow_local_copy)
             if existing.icon_path != norm_icon:
                 existing.icon_path = norm_icon
                 db.commit()
@@ -138,7 +145,7 @@ def get_or_create_category(
         return existing, False
 
     unique_slug = _generate_unique_slug(db, base_slug)
-    norm_icon = resolve_icon_url(icon_path, slug=unique_slug) if icon_path else None
+    norm_icon = resolve_icon_url(icon_path, slug=unique_slug, allow_local_copy=allow_local_copy) if icon_path else None
 
     new_cat = Category(
         name=clean_name,
@@ -151,24 +158,30 @@ def get_or_create_category(
     return new_cat, True
 
 
-def _group_movies_by_category(db: Session, cats_lookup: Dict[int, Category]) -> Dict[int, List[MovieCatalogItem]]:
-    """
-    Группирует валидные фильмы по ID категорий.
-    Отказоустойчивость: проблемные фильмы с некорректными category_ids
-    безопасно логируются и пропускаются без падения сервера (без 500 error).
-    """
+def _count_movies_by_category(db: Session, cats_lookup: Dict[int, Category]) -> Dict[int, int]:
+    """Подсчитывает число валидных фильмов в каждой категории без создания Pydantic-схем."""
+    rows = db.query(Movie.id, Movie.pnr, Movie.category_ids).all()
+    counts: Dict[int, int] = {}
+    for movie_id, pnr, raw_cids in rows:
+        valid_ids = parse_category_ids(raw_cids, movie_info=f"id={movie_id} pnr='{pnr}'")
+        for cid in valid_ids:
+            if cid in cats_lookup:
+                counts[cid] = counts.get(cid, 0) + 1
+    return counts
+
+
+def _group_movie_rows_by_category(db: Session, cats_lookup: Dict[int, Category]) -> Dict[int, List[Movie]]:
+    """Группирует ORM-модели фильмов по ID категорий до создания Pydantic-схем."""
     movies = db.query(Movie).order_by(Movie.id.desc()).all()
-    movies_by_cat: Dict[int, List[MovieCatalogItem]] = {}
+    movies_by_cat: Dict[int, List[Movie]] = {}
 
     for m in movies:
         valid_ids = parse_category_ids(m.category_ids, movie_info=f"id={m.id} pnr='{m.pnr}'")
         if not valid_ids:
             continue
-
-        item = MovieCatalogItem(**m.to_dict(cats_lookup))
         for cid in valid_ids:
             if cid in cats_lookup:
-                movies_by_cat.setdefault(cid, []).append(item)
+                movies_by_cat.setdefault(cid, []).append(m)
 
     return movies_by_cat
 
@@ -195,10 +208,9 @@ def get_catalog_categories(
     3. Если include_empty=True: возвращаются все доступные категории из БД.
     4. При отсутствии icon_path отдается fallback на дефолтную иконку.
     """
-    cats_lookup = _get_categories_lookup(db)
-    movies_by_cat = _group_movies_by_category(db, cats_lookup)
+    all_categories, cats_lookup = _get_categories_ordered(db)
+    counts_by_cat = _count_movies_by_category(db, cats_lookup)
 
-    all_categories = db.query(Category).order_by(Category.id.asc()).all()
     if include_empty:
         target_cats = [
             cat for cat in all_categories
@@ -211,8 +223,7 @@ def get_catalog_categories(
             cat for cat in all_categories
             if not is_popular_category(cat.name)
             and not (cat.slug and is_popular_category(cat.slug))
-            and cat.id in movies_by_cat
-            and len(movies_by_cat[cat.id]) > 0
+            and counts_by_cat.get(cat.id, 0) > 0
         ]
 
     return [
@@ -223,7 +234,7 @@ def get_catalog_categories(
             slug=cat.slug,
             icon_path=cat.icon_path,
             icon_url=cat.icon_url,
-            movies_count=len(movies_by_cat.get(cat.id, [])),
+            movies_count=counts_by_cat.get(cat.id, 0),
         )
         for cat in target_cats
     ]
@@ -235,7 +246,7 @@ def get_catalog_categories(
     summary="Список непустых категорий с пагинацией и фильмами (Infinite Scroll)",
 )
 def get_categories_paginated(
-    offset: int = Query(0, ge=0, description="Смещение пагинации категорий"),
+    offset: int = Query(0, ge=0, le=100_000, description="Смещение пагинации категорий"),
     limit: int = Query(10, ge=1, le=50, description="Количество категорий в порции"),
     exclude_popular: bool = Query(True, description="Исключать категорию 'Новое и популярное'"),
     db: Session = Depends(get_db),
@@ -249,25 +260,30 @@ def get_categories_paginated(
        (или фильмы которых не прошли валидацию), НЕ отправляются на фронтенд.
     3. Пагинация (offset/limit) применяется строго к списку непустых категорий.
     """
-    cats_lookup = _get_categories_lookup(db)
-    movies_by_cat = _group_movies_by_category(db, cats_lookup)
+    all_categories, cats_lookup = _get_categories_ordered(db)
+    movies_by_cat = _group_movie_rows_by_category(db, cats_lookup)
 
-    all_categories = db.query(Category).order_by(Category.id.asc()).all()
     non_empty_categories = []
-
     for cat in all_categories:
         if exclude_popular and (is_popular_category(cat.name) or (cat.slug and is_popular_category(cat.slug))):
             continue
-        cat_movies = movies_by_cat.get(cat.id, [])
+        cat_movies = movies_by_cat.get(cat.id)
         if not cat_movies:
-            # Пустая категория -> пропускаем!
             continue
         non_empty_categories.append((cat, cat_movies))
 
     paged = non_empty_categories[offset: offset + limit]
+    movie_item_cache: Dict[int, MovieCatalogItem] = {}
 
     result = []
     for cat, cat_movies in paged:
+        cat_items: List[MovieCatalogItem] = []
+        for m in cat_movies:
+            item = movie_item_cache.get(m.id)
+            if item is None:
+                item = MovieCatalogItem(**m.to_dict(cats_lookup))
+                movie_item_cache[m.id] = item
+            cat_items.append(item)
         result.append(
             CategoryWithMovies(
                 id=cat.id,
@@ -276,10 +292,45 @@ def get_categories_paginated(
                 slug=cat.slug or "",
                 icon_path=cat.icon_path,
                 icon_url=cat.icon_url,
-                movies=cat_movies,
+                movies=cat_items,
             )
         )
     return result
+
+
+def _validate_http_icon_path(raw_icon: Optional[str]) -> Optional[str]:
+    """Отклоняет попытки передать локальный путь к файлу на сервере через HTTP API."""
+    if not raw_icon:
+        return None
+    s = str(raw_icon).strip()
+    if not s:
+        return None
+    if ".." in s:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Недопустимый путь к иконке",
+        )
+    if s.startswith(("http://", "https://", "/media/", "/images/", "../IMAGES/")):
+        return s
+    # Проверяем, не указывает ли строка на реальный локальный файл на диске вне стандартных иконок
+    p = Path(s).expanduser()
+    if p.is_absolute():
+        try:
+            if p.resolve().is_file():
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Локальные пути к файлам сервера запрещены в HTTP API",
+                )
+        except HTTPException:
+            raise
+        except OSError:
+            pass
+    elif (Path.cwd() / p).is_file():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Локальные пути к файлам сервера запрещены в HTTP API",
+        )
+    return s
 
 
 @router.post(
@@ -306,11 +357,13 @@ def create_category(payload: CategoryCreate, db: Session = Depends(get_db)):
             detail="Категория 'Новое и популярное' управляется отдельным системным флагом фильма (is_new_and_popular) и не создается как отдельная категория.",
         )
 
+    safe_icon = _validate_http_icon_path(payload.icon_path or payload.icon_url)
     cat, created = get_or_create_category(
         db=db,
         name=clean_name,
         slug=payload.slug,
-        icon_path=payload.icon_path or payload.icon_url,
+        icon_path=safe_icon,
+        allow_local_copy=False,
     )
 
     return CategoryRead(
@@ -334,19 +387,19 @@ def create_category(payload: CategoryCreate, db: Session = Depends(get_db)):
     summary="Список фильмов для каталога и горизонтальных треков",
 )
 def get_movies(
-    category_id: Optional[int] = Query(None, description="Фильтр по ID категории"),
-    category_slug: Optional[str] = Query(None, description="Фильтр по slug категории"),
-    category_tag: Optional[str] = Query(None, description="Фильтр по статусу/категории ('new', 'popular', 'new_popular', 'none')"),
+    category_id: Optional[int] = Query(None, ge=1, le=1_000_000, description="Фильтр по ID категории"),
+    category_slug: Optional[str] = Query(None, max_length=100, description="Фильтр по slug категории"),
+    category_tag: Optional[str] = Query(None, max_length=50, description="Фильтр по статусу/категории ('new', 'popular', 'new_popular', 'none')"),
     is_popular: Optional[bool] = Query(None, description="Фильтр фильмов для 'Новое и популярное'"),
     is_new_popular: Optional[bool] = Query(None, description="Фильтр фильмов для 'Новое и популярное'"),
-    limit: int = Query(100, ge=1, le=500, description="Количество фильмов"),
-    offset: int = Query(0, ge=0, description="Смещение для пагинации"),
+    limit: int = Query(50, ge=1, le=50, description="Количество фильмов"),
+    offset: int = Query(0, ge=0, le=100_000, description="Смещение для пагинации"),
     db: Session = Depends(get_db),
 ):
     """
     Возвращает список фильмов для каталога и треков.
     Поддерживает фильтрацию по category_id, category_slug, category_tag и флагу is_new_and_popular.
-    Отказоустойчивость: фильмы с поврежденными category_ids пропускаются и логируются.
+    Фильтрация и пагинация выполняются до создания Pydantic-схем.
     """
     cats_lookup = _get_categories_lookup(db)
     query = db.query(Movie)
@@ -365,11 +418,10 @@ def get_movies(
         else:
             query = query.filter(Movie.category_tag == tag_val)
     elif popular_flag is not None:
-        query = query.filter(
-            (Movie.is_new_and_popular == popular_flag) | (Movie.is_new_popular == popular_flag)
-        )
-
-    movies = query.order_by(Movie.id.desc()).all()
+        if popular_flag:
+            query = query.filter(Movie.category_tag.in_(["new_popular", "popular"]))
+        else:
+            query = query.filter(Movie.category_tag.notin_(["new_popular", "popular"]))
 
     # Поиск целевого ID категории, если передан category_slug (и это не системный статус 'popular')
     target_category_id = category_id
@@ -380,20 +432,41 @@ def get_movies(
         else:
             return []
 
-    filtered_items: List[MovieCatalogItem] = []
+    # Когда фильтрация выражается напрямую в SQL, выполняем ORDER BY / OFFSET / LIMIT в БД до создания схем
+    if target_category_id is None and (category_tag is not None or popular_flag is not None):
+        selected_movies = (
+            query.order_by(Movie.id.desc())
+            .offset(offset)
+            .limit(limit)
+            .all()
+        )
+        return [MovieCatalogItem(**m.to_dict(cats_lookup)) for m in selected_movies]
+
+    # Для фильтра по category_ids ограничиваем SQL-выборку непустыми category_ids и останавливаемся на offset + limit
+    movies = (
+        query.filter(Movie.category_ids.isnot(None), Movie.category_ids != "")
+        .order_by(Movie.id.desc())
+        .all()
+    )
+    selected_movies: List[Movie] = []
+    matched_count = 0
     for m in movies:
         valid_ids = parse_category_ids(m.category_ids, movie_info=f"id={m.id} pnr='{m.pnr}'")
 
         if target_category_id is not None:
             if target_category_id not in valid_ids:
                 continue
-        elif category_tag is None and popular_flag is None and not valid_ids:
+        elif not valid_ids:
             # Для общего каталога пропускаем фильмы без валидных категорий
             continue
 
-        filtered_items.append(MovieCatalogItem(**m.to_dict(cats_lookup)))
+        if matched_count >= offset:
+            selected_movies.append(m)
+            if len(selected_movies) >= limit:
+                break
+        matched_count += 1
 
-    return filtered_items[offset: offset + limit]
+    return [MovieCatalogItem(**m.to_dict(cats_lookup)) for m in selected_movies]
 
 
 # ==============================================================================
@@ -433,7 +506,10 @@ def get_banners(
     response_model=MovieDetail,
     summary="Получение полной информации о фильме по ID или PNR",
 )
-def get_movie_by_id_or_pnr(identifier: str, db: Session = Depends(get_db)):
+def get_movie_by_id_or_pnr(
+    identifier: str = PathParam(..., min_length=1, max_length=32),
+    db: Session = Depends(get_db),
+):
     """Возвращает детальную карточку фильма по его ID или уникальному PNR коду."""
     clean_id = identifier.strip()
     movie = None
@@ -546,6 +622,9 @@ def create_movie(payload: MovieCreate, db: Session = Depends(get_db)):
         is_hero_banner=bool(payload.is_hero_banner),
         is_series=bool(payload.is_series),
         rating=payload.rating,
+        year=payload.year,
+        imdb_id=payload.imdb_id,
+        rating_manual=bool(payload.rating_manual),
         logo_url=payload.logo_url.strip() if payload.logo_url else None,
         trailer=trailer_val.strip() if trailer_val else None,
         trailer_url=trailer_val.strip() if trailer_val else None,
@@ -570,7 +649,10 @@ def create_movie(payload: MovieCreate, db: Session = Depends(get_db)):
     status_code=status.HTTP_200_OK,
     summary="Удаление фильма по PNR",
 )
-def delete_movie(pnr: str, db: Session = Depends(get_db)):
+def delete_movie(
+    pnr: str = PathParam(..., min_length=1, max_length=16),
+    db: Session = Depends(get_db),
+):
     """Удаляет фильм из базы данных по его PNR."""
     clean_pnr = pnr.strip().upper()
     movie = db.query(Movie).filter(Movie.pnr == clean_pnr).first()
@@ -590,7 +672,11 @@ def delete_movie(pnr: str, db: Session = Depends(get_db)):
     status_code=status.HTTP_201_CREATED,
     summary="Добавление серии к сериалу по PNR",
 )
-def create_episode(pnr: str, payload: EpisodeCreate, db: Session = Depends(get_db)):
+def create_episode(
+    payload: EpisodeCreate,
+    pnr: str = PathParam(..., min_length=1, max_length=16),
+    db: Session = Depends(get_db),
+):
     """Добавляет серию к существующему сериалу. Запрещает добавление к обычному фильму."""
     clean_pnr = pnr.strip().upper()
     movie = db.query(Movie).filter(Movie.pnr == clean_pnr).first()
@@ -633,7 +719,12 @@ def create_episode(pnr: str, payload: EpisodeCreate, db: Session = Depends(get_d
     status_code=status.HTTP_200_OK,
     summary="Удаление конкретной серии сериала",
 )
-def delete_episode(pnr: str, season: int, episode: int, db: Session = Depends(get_db)):
+def delete_episode(
+    pnr: str = PathParam(..., min_length=1, max_length=16),
+    season: int = PathParam(..., ge=1, le=100),
+    episode: int = PathParam(..., ge=1, le=1000),
+    db: Session = Depends(get_db),
+):
     """Удаляет указанную серию сериала по PNR, номеру сезона и серии."""
     clean_pnr = pnr.strip().upper()
     movie = db.query(Movie).filter(Movie.pnr == clean_pnr).first()

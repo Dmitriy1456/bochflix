@@ -21,9 +21,38 @@ if __name__ == "__main__":
     print(f"[*] Адрес: http://{settings.HOST}:{settings.PORT}")
     print(f"[*] Документация Swagger: http://{settings.HOST}:{settings.PORT}/docs")
     print(f"[*] Для остановки нажмите Ctrl + C\n")
-    uvicorn.run(
-        "backend.main:app",
-        host=settings.HOST,
-        port=settings.PORT,
-        reload=settings.DEBUG,
-    )
+
+    run_kwargs = {
+        "host": settings.HOST,
+        "port": settings.PORT,
+        "reload": settings.DEBUG,
+        "proxy_headers": True,
+        "forwarded_allow_ips": "127.0.0.1",
+        "timeout_keep_alive": 30,
+        "limit_concurrency": 200,
+    }
+    if settings.DEBUG:
+        # При отсутствии watchfiles Uvicorn StatReload игнорирует includes/excludes,
+        # но передаём их явно для watchfiles и ограниченных директорий перезагрузки.
+        run_kwargs.update(
+            {
+                "reload_dirs": ["backend", "auth", "db"],
+                "reload_includes": ["*.py"],
+                "reload_excludes": [
+                    "*.db",
+                    "*.db-*",
+                    "*.bak*",
+                    "*.log",
+                    "media",
+                    "media/*",
+                    "data",
+                    "data/*",
+                    ".venv",
+                    ".venv/*",
+                    "backend/.venv",
+                    "backend/.venv/*",
+                ],
+            }
+        )
+
+    uvicorn.run("backend.main:app", **run_kwargs)

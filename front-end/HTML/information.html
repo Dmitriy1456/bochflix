@@ -10,6 +10,10 @@
     <link rel="stylesheet" href="../STYLES/informaton.css">
     <link rel="stylesheet" href="../STYLES/information-optimize.css">
     <link rel="stylesheet" href="../STYLES/dynamic-font.css">
+    <link rel="stylesheet" href="../STYLES/dot-wave-bg.css">
+    <link rel="stylesheet" href="../STYLES/auth-modal.css">
+    <link rel="stylesheet" href="../STYLES/profile-modal.css">
+    <link rel="stylesheet" href="../STYLES/cookie-banner.css">
     <title>Information</title>
 </head>
 
@@ -23,7 +27,7 @@
             <div class="header__left-item">Кино-shorts</div>
         </div>
         <div class="header__right">
-            <div class="header__right-button">Вход</div>
+            <div class="header__right-button is-auth-pending" aria-live="polite"></div>
             <div class="header__right-profile">
                 <img src="../IMAGES/icons/account_line.svg" alt="header-right-img" class="header__right-img icon-information">
             </div>
@@ -106,21 +110,79 @@
                 </div>
             <section class="main__episodes" id="series-episodes-section" style="display: none;"></section>
             <div class="main__description">
-                <div class="main__description--item">
-                    <div class="main__description--title">Описание</div>
-                    <div class="main__description--text"></div>
-                </div>
-                <div class="main__description--item">
-                    <div class="main__description--title">Жанры</div>
-                    <div class="main__description--text"></div>
-                </div>
-                <div class="main__description--item" id="plot-text">
-                    <div class="main__description--title">Сюжет</div>
-                    <div class="main__description--text"></div>
-                </div>
+                <article class="main__description--item info-card info-card--about" aria-labelledby="info-title-about">
+                    <div class="info-card__head">
+                        <div class="info-card__head-left">
+                            <div class="info-card__icon-box" aria-hidden="true">
+                                <svg class="info-card__icon" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="32" cy="32" r="24" fill="currentColor" fill-opacity="0.08" stroke-width="5.2"></circle>
+                                    <circle cx="32" cy="20.5" r="3.4" fill="currentColor" stroke="none"></circle>
+                                    <line x1="32" y1="30" x2="32" y2="43.5" stroke-width="5.6"></line>
+                                </svg>
+                            </div>
+                            <div class="info-card__title-wrap">
+                                <h2 class="main__description--title info-card__title" id="info-title-about">Описание</h2>
+                                <span class="info-card__subtitle">Краткий обзор</span>
+                            </div>
+                        </div>
+                        <span class="info-card__badge" id="info-type-badge">О фильме</span>
+                    </div>
+                    <div class="info-card__line" aria-hidden="true"></div>
+                    <div class="main__description--text info-card__text"></div>
+                </article>
+
+                <article class="main__description--item info-card info-card--genres" aria-labelledby="info-title-genres">
+                    <div class="info-card__head">
+                        <div class="info-card__head-left">
+                            <div class="info-card__icon-box" aria-hidden="true">
+                                <svg class="info-card__icon" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="8.5" y="8.5" width="19.5" height="19.5" rx="6" fill="currentColor" fill-opacity="0.08" stroke-width="5"></rect>
+                                    <rect x="36" y="8.5" width="19.5" height="19.5" rx="6" fill="currentColor" fill-opacity="0.08" stroke-width="5"></rect>
+                                    <rect x="8.5" y="36" width="19.5" height="19.5" rx="6" fill="currentColor" fill-opacity="0.08" stroke-width="5"></rect>
+                                    <rect x="36" y="36" width="19.5" height="19.5" rx="6" fill="currentColor" fill-opacity="0.08" stroke-width="5"></rect>
+                                </svg>
+                            </div>
+                            <div class="info-card__title-wrap">
+                                <h2 class="main__description--title info-card__title" id="info-title-genres">Жанры</h2>
+                                <span class="info-card__subtitle">Категории каталога</span>
+                            </div>
+                        </div>
+                        <span class="info-card__badge" id="info-genres-count">Категории</span>
+                    </div>
+                    <div class="info-card__line" aria-hidden="true"></div>
+                    <div class="main__description--text info-genres"></div>
+                </article>
+
+                <article class="main__description--item info-card info-card--plot" id="plot-text" aria-labelledby="info-title-plot">
+                    <div class="info-card__head">
+                        <div class="info-card__head-left">
+                            <div class="info-card__icon-box" aria-hidden="true">
+                                <svg class="info-card__icon" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="11" y="7.5" width="42" height="49" rx="9" fill="currentColor" fill-opacity="0.08" stroke-width="5.2"></rect>
+                                    <line x1="21.5" y1="22.5" x2="42.5" y2="22.5" stroke-width="5.2"></line>
+                                    <line x1="21.5" y1="32.5" x2="42.5" y2="32.5" stroke-width="5.2"></line>
+                                    <line x1="21.5" y1="42.5" x2="34.5" y2="42.5" stroke-width="5.2"></line>
+                                </svg>
+                            </div>
+                            <div class="info-card__title-wrap">
+                                <h2 class="main__description--title info-card__title" id="info-title-plot">Сюжет</h2>
+                                <span class="info-card__subtitle">Подробная история</span>
+                            </div>
+                        </div>
+                        <span class="info-card__badge" id="info-plot-badge">Синопсис</span>
+                    </div>
+                    <div class="info-card__line" aria-hidden="true"></div>
+                    <div class="main__description--text info-plot"></div>
+                </article>
             </div>
         </div>
     </main>
+
+    <script src="../JS/auth-client.js"></script>
+    <script src="../JS/auth-modal.js"></script>
+    <script src="../JS/profile-modal.js"></script>
+    <script src="../JS/cookie-banner.js"></script>
+    <script src="../JS/dot-wave-bg.js"></script>
     <script src="../JS/information.js"></script>
     <script src="../JS/dynamic-font.js" defer></script>
 </body>

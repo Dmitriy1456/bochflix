@@ -849,15 +849,19 @@ def test_video_streaming_and_trailer_display():
         if "mdat" in atoms:
             assert moov_idx < atoms.index("mdat"), "moov должен идти строго перед mdat"
 
-    # 3. Nginx конфигурация: mp4 модуль, буферизация тяжелых видео, directio, sendfile_max_chunk, Accept-Ranges, client_max_body_size
+    # 3. Nginx конфигурация: mp4 модуль, буферизация, directio, sendfile_max_chunk, Accept-Ranges, ограничение тела и кэш auth
     assert "mp4;" in nginx_conf
-    assert "client_max_body_size 0" in nginx_conf
+    assert "client_max_body_size 0" not in nginx_conf
+    assert "client_max_body_size 1m" in nginx_conf
     assert "directio" in nginx_conf
     assert "output_buffers" in nginx_conf
     assert "sendfile_max_chunk 1m" in nginx_conf or "sendfile_max_chunk 2m" in nginx_conf
     assert "Accept-Ranges" in nginx_conf
     assert "error_page 500" in nginx_conf
     assert "@fallback_media" in nginx_conf
+    assert "@fallback_movie_video" not in nginx_conf
+    assert "proxy_cache auth_check_cache" in nginx_conf
+    assert "max_ranges 2;" in nginx_conf
 
     # 4. Сохранность стилей логотипа
     assert ".main__item-poster-logo" in css_code
@@ -1148,6 +1152,89 @@ def test_series_episodes_api_and_frontend(client):
     assert 'preload="metadata"' in info_js
     assert "Первый" in info_js
     assert "banner.is_series" in loader_js
+
+
+def test_auth_stub_endpoints_disabled_and_frontend_integration(client):
+    """
+    Проверяет отключение устаревших заглушек /api/auth/* и интеграцию реальной авторизации на фронтенде:
+    1. Устаревшие маршруты /api/auth/* и /api/v1/auth/* отключены (404 Not Found);
+    2. Активный модуль авторизации /auth/* подключён;
+    3. Подключение модального окна, 3px blur, триггеров и адаптива на страницах фронтенда.
+    """
+    # 1. Старые заглушки отключены
+    assert client.get("/api/auth/me").status_code == 404
+    assert client.get("/api/v1/auth/me").status_code == 404
+    assert client.post("/api/auth/register", json={"login": "dmitriy", "password": "secret123"}).status_code == 404
+    assert client.post("/api/auth/login", json={"login": "dmitriy", "password": "secret123"}).status_code == 404
+    assert client.post("/api/v1/auth/login", json={"login": "dmitriy", "password": "secret123"}).status_code == 404
+    assert client.post("/api/auth/logout").status_code == 404
+
+    # 2. Фронтенд: HTML, CSS (blur 3px, 100dvh, hover: hover) и единый шаблон модалки в JS
+    for html_name in ("index.html", "catalog.html", "information.html", "movie.html"):
+        html_code = Path(f"front-end/HTML/{html_name}").read_text(encoding="utf-8")
+        assert "auth-modal.css" in html_code
+        assert "auth-client.js" in html_code
+        assert "auth-modal.js" in html_code
+        assert 'id="authModal"' not in html_code
+
+    auth_js = Path("front-end/JS/auth-modal.js").read_text(encoding="utf-8")
+    assert 'id="authModal"' in auth_js
+    assert 'id="authForm"' in auth_js
+    assert 'id="submitBtn"' in auth_js
+    assert "/api/auth/" not in auth_js
+    assert "/api/v1/auth/" not in auth_js
+    assert "auth:submit" in auth_js
+    assert "Escape" in auth_js
+    assert "submitBtn.disabled" in auth_js
+    assert "is-error" in auth_js
+    assert ".header__right-button" in auth_js
+    assert ".aside__profile--mobile" in auth_js
+    assert "мой профиль" in auth_js
+
+    auth_css = Path("front-end/STYLES/auth-modal.css").read_text(encoding="utf-8")
+    assert "position: fixed;" in auth_css
+    assert "inset: 0;" in auth_css
+    assert "backdrop-filter: blur(3px);" in auth_css
+    assert "-webkit-backdrop-filter: blur(3px);" in auth_css
+    assert "100dvh" in auth_css
+    assert "@media (hover: hover)" in auth_css
+    assert "@media (max-width: 1279px)" in auth_css
+    assert "@media (max-width: 767px)" in auth_css
+    assert "@media (max-width: 540px)" in auth_css
+    assert "@media (max-height: 650px)" in auth_css
+    assert "fieldShake" in auth_css
+    assert "auth-modal-open" in auth_css
+
+
+def test_catalog_genre_pagination_within_backend_limit(client):
+    """
+    Проверяет, что /api/movies принимает limit <= 50 (и отклоняет > 50 с 422),
+    а фронтенд catalog.js не запрашивает limit=200 (использует батчи по limit=50).
+    """
+    cat = client.post("/api/categories", json={"name": "Приключения", "slug": "priklyucheniya"}).json()
+    client.post("/api/movies", json={
+        "title": "Приключенческий фильм",
+        "description": "Описание",
+        "duration": "1 ч 40 мин",
+        "quality": "FHD",
+        "poster_url": "/p.jpg",
+        "banner_desktop_url": "/d.jpg",
+        "banner_mobile_url": "/m.jpg",
+        "category_ids": str(cat["id"]),
+    })
+
+    ok_res = client.get("/api/movies?category_slug=priklyucheniya&limit=50&offset=0")
+    assert ok_res.status_code == 200
+    assert len(ok_res.json()) == 1
+
+    over_res = client.get("/api/movies?category_slug=priklyucheniya&limit=51")
+    assert over_res.status_code == 422
+
+    catalog_js = Path("front-end/JS/catalog.js").read_text(encoding="utf-8")
+    assert "limit=200" not in catalog_js
+    assert "const pageLimit = 50;" in catalog_js
+    assert "limit=${pageLimit}&offset=${offset}" in catalog_js
+
 
 
 

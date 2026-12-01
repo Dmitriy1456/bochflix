@@ -3,7 +3,7 @@ import sys
 import logging
 from pathlib import Path
 from typing import Generator
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import sessionmaker, Session
 
 BASE_DIR_PATH = Path(__file__).resolve().parent.parent
@@ -24,11 +24,27 @@ except ImportError:
 logger = logging.getLogger("bochflix.database")
 
 # Настройка движка SQLite
-engine = create_engine(
-    settings.DATABASE_URL,
-    connect_args={"check_same_thread": False} if settings.DATABASE_URL.startswith("sqlite") else {},
-    echo=False,
-)
+_is_sqlite = settings.DATABASE_URL.startswith("sqlite")
+_is_memory_sqlite = _is_sqlite and ":memory:" in settings.DATABASE_URL
+_engine_kwargs = {"echo": False}
+if _is_sqlite:
+    _engine_kwargs["connect_args"] = {"check_same_thread": False, "timeout": 3.0}
+    if not _is_memory_sqlite:
+        _engine_kwargs.update({"pool_size": 10, "max_overflow": 20, "pool_timeout": 5})
+
+engine = create_engine(settings.DATABASE_URL, **_engine_kwargs)
+
+if _is_sqlite:
+    @event.listens_for(engine, "connect")
+    def _configure_sqlite_pragma(dbapi_conn, connection_record):
+        cursor = dbapi_conn.cursor()
+        cursor.execute("PRAGMA foreign_keys = ON;")
+        cursor.execute("PRAGMA busy_timeout = 3000;")
+        if not _is_memory_sqlite:
+            cursor.execute("PRAGMA journal_mode = WAL;")
+            cursor.execute("PRAGMA synchronous = NORMAL;")
+        cursor.execute("PRAGMA temp_store = MEMORY;")
+        cursor.close()
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
@@ -113,6 +129,21 @@ def run_migrations() -> None:
             if "is_series" not in mov_cols:
                 conn.execute(text("ALTER TABLE movies ADD COLUMN is_series BOOLEAN NOT NULL DEFAULT 0"))
                 conn.commit()
+            if "imdb_id" not in mov_cols:
+                conn.execute(text("ALTER TABLE movies ADD COLUMN imdb_id VARCHAR(20) DEFAULT NULL"))
+                conn.commit()
+            if "year" not in mov_cols:
+                conn.execute(text("ALTER TABLE movies ADD COLUMN year INTEGER DEFAULT NULL"))
+                conn.commit()
+            if "rating_updated_at" not in mov_cols:
+                conn.execute(text("ALTER TABLE movies ADD COLUMN rating_updated_at VARCHAR(64) DEFAULT NULL"))
+                conn.commit()
+            if "rating_manual" not in mov_cols:
+                conn.execute(text("ALTER TABLE movies ADD COLUMN rating_manual BOOLEAN NOT NULL DEFAULT 0"))
+                conn.commit()
+            if "rating_last_error" not in mov_cols:
+                conn.execute(text("ALTER TABLE movies ADD COLUMN rating_last_error VARCHAR(500) DEFAULT NULL"))
+                conn.commit()
 
             # Миграция данных из старых колонок популярности в единую колонку category_tag
             has_pop = any(col in mov_cols for col in ("is_new_and_popular", "is_new_popular", "is_popular"))
@@ -150,6 +181,15 @@ def run_migrations() -> None:
                     trailer = COALESCE(trailer, trailer_url),
                     trailer_url = COALESCE(trailer_url, trailer)
             """))
+            conn.commit()
+
+            # Индексы под используемые фильтры и сортировки
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_movies_category_tag ON movies (category_tag)"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_movies_is_hero_banner ON movies (is_hero_banner)"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_movies_pnr_upper ON movies (UPPER(pnr))"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_movies_hero_banner_id ON movies (is_hero_banner, id)"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_movies_category_tag_id ON movies (category_tag, id)"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_movies_imdb_id ON movies (imdb_id)"))
             conn.commit()
 
 

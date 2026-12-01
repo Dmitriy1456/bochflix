@@ -17,6 +17,7 @@ htmlcov/
 *.pid
 *.log
 uvicorn.log
+*.bak*
 
 # Системные и IDE файлы
 .DS_Store

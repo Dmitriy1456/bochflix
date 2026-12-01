@@ -1,0 +1,326 @@
+/* ==============================================================================
+ * BOCHFLIX — COOKIE BANNER (cookie-banner.css)
+ * Плашка уведомления об использовании cookie-файлов в визуальном стиле
+ * окна авторизации/регистрации Kino ID (.auth-modal .profile).
+ * ============================================================================== */
+
+.cookie-banner {
+    position: fixed;
+    right: max(24px, env(safe-area-inset-right, 0px));
+    bottom: max(24px, env(safe-area-inset-bottom, 0px));
+    z-index: 9500;
+    width: min(392px, calc(100vw - 48px));
+    font-family: 'Namu', sans-serif;
+    color: #ffffff;
+    pointer-events: none;
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.cookie-banner:not(.is-visible):not(.is-closing),
+.cookie-banner[hidden] {
+    display: none;
+}
+
+.cookie-banner__card {
+    position: relative;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 20px;
+    box-sizing: border-box;
+    background: linear-gradient(-45deg, rgba(0, 0, 0, 1) 0%, rgb(10, 10, 10) 50%, rgba(0, 0, 0, 1) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 26px;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.78);
+    pointer-events: auto;
+    opacity: 0;
+    transform: translate3d(0, 20px, 0) scale(0.96);
+    transition: opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+                transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+                border-color 0.3s ease;
+}
+
+.cookie-banner.is-visible .cookie-banner__card,
+.cookie-banner.is-closing .cookie-banner__card {
+    will-change: opacity, transform;
+}
+
+.cookie-banner.is-visible .cookie-banner__card {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+}
+
+.cookie-banner.is-closing .cookie-banner__card {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.96);
+    pointer-events: none;
+}
+
+.cookie-banner__body {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+}
+
+.cookie-banner__icon-box {
+    width: 50px;
+    height: 50px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 15px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: rgba(255, 255, 255, 0.88);
+    transition: border-color 0.3s ease, background-color 0.3s ease, color 0.3s ease;
+}
+
+.cookie-banner__icon {
+    width: 30px;
+    height: 30px;
+    display: block;
+    transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cookie-banner__content {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.cookie-banner__title {
+    font-size: 1.15rem;
+    font-weight: 600;
+    line-height: 1.25;
+    color: #ffffff;
+    letter-spacing: 0.01em;
+}
+
+.cookie-banner__text {
+    margin: 0;
+    font-size: 0.88rem;
+    font-weight: 600;
+    line-height: 1.42;
+    color: #9f9f9f;
+}
+
+.cookie-banner__line {
+    width: 100%;
+    height: 1px;
+    background-color: rgb(54, 54, 54);
+}
+
+.cookie-banner__btn {
+    width: 100%;
+    height: 46px;
+    border: 0;
+    outline: none;
+    border-radius: 14px;
+    background-color: #ffffff;
+    color: #000000;
+    font-family: inherit;
+    font-size: 1.02rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.3s ease, box-shadow 0.3s ease, opacity 0.2s ease;
+}
+
+.cookie-banner__btn:focus-visible {
+    outline: 2px solid rgba(255, 255, 255, 0.75);
+    outline-offset: 3px;
+}
+
+.cookie-banner__btn:active {
+    transform: scale(0.99);
+}
+
+.cookie-banner__btn-text {
+    display: inline-block;
+}
+
+.cookie-banner__btn-check {
+    width: 0;
+    height: 1.25rem;
+    margin-left: 0;
+    opacity: 0;
+    overflow: hidden;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: width 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+                margin-left 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+                opacity 0.24s ease;
+}
+
+.cookie-banner__btn-check svg {
+    width: 1.2rem;
+    height: 1.2rem;
+    flex-shrink: 0;
+}
+
+.cookie-banner__btn-check path {
+    stroke-dasharray: 24;
+    stroke-dashoffset: 24;
+    transition: stroke-dashoffset 0.32s cubic-bezier(0.22, 1, 0.36, 1) 0.08s;
+}
+
+/* Hover-эффекты строго при поддержке наведения (как в auth-modal.css) */
+@media (hover: hover) {
+    .cookie-banner__card:hover {
+        border-color: rgba(255, 255, 255, 0.5);
+    }
+
+    .cookie-banner__card:hover .cookie-banner__icon-box {
+        border-color: rgba(255, 255, 255, 0.3);
+        background: rgba(255, 255, 255, 0.07);
+        color: #ffffff;
+    }
+
+    .cookie-banner__card:hover .cookie-banner__icon {
+        transform: rotate(-8deg) scale(1.06);
+    }
+
+    .cookie-banner__btn:hover {
+        transform: scale(1.025);
+        box-shadow: 0 0 10px 1px rgba(255, 255, 255, 0.5);
+    }
+
+    .cookie-banner__btn:hover .cookie-banner__btn-check {
+        width: 1.25rem;
+        margin-left: 8px;
+        opacity: 1;
+    }
+
+    .cookie-banner__btn:hover .cookie-banner__btn-check path {
+        stroke-dashoffset: 0;
+    }
+}
+
+/* Компактные ноутбуки и планшеты (<= 1279px) ------------------------------- */
+@media (max-width: 1279px) {
+    .cookie-banner {
+        right: max(18px, env(safe-area-inset-right, 0px));
+        bottom: max(18px, env(safe-area-inset-bottom, 0px));
+        width: min(358px, calc(100vw - 36px));
+    }
+
+    .cookie-banner__card {
+        border-radius: 24px;
+        padding: 17px;
+        gap: 12px;
+    }
+
+    .cookie-banner__icon-box {
+        width: 44px;
+        height: 44px;
+        border-radius: 13px;
+    }
+
+    .cookie-banner__icon {
+        width: 26px;
+        height: 26px;
+    }
+
+    .cookie-banner__title {
+        font-size: 1.05rem;
+    }
+
+    .cookie-banner__text {
+        font-size: 0.82rem;
+    }
+
+    .cookie-banner__btn {
+        height: 43px;
+        border-radius: 13px;
+        font-size: 0.96rem;
+    }
+}
+
+/* Смартфоны (<= 767px): учитываем нижнюю мобильную панель .aside--mobile --- */
+@media (max-width: 767px) {
+    .cookie-banner {
+        left: max(14px, env(safe-area-inset-left, 0px));
+        right: max(14px, env(safe-area-inset-right, 0px));
+        bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+        width: auto;
+        max-width: 368px;
+        margin-inline: auto;
+    }
+
+    body.player-body .cookie-banner {
+        bottom: max(16px, env(safe-area-inset-bottom, 0px));
+    }
+
+    .cookie-banner__card {
+        border-radius: 22px;
+        padding: 15px 16px;
+        gap: 11px;
+    }
+
+    .cookie-banner__body {
+        gap: 12px;
+    }
+
+    .cookie-banner__icon-box {
+        width: 42px;
+        height: 42px;
+        border-radius: 12px;
+    }
+
+    .cookie-banner__icon {
+        width: 25px;
+        height: 25px;
+    }
+
+    .cookie-banner__title {
+        font-size: 1rem;
+    }
+
+    .cookie-banner__text {
+        font-size: 0.79rem;
+        line-height: 1.36;
+    }
+
+    .cookie-banner__btn {
+        height: 41px;
+        border-radius: 12px;
+        font-size: 0.94rem;
+    }
+}
+
+/* Узкие смартфоны (<= 540px) ----------------------------------------------- */
+@media (max-width: 540px) {
+    .cookie-banner__card {
+        border-radius: 20px;
+        padding: 14px;
+    }
+
+    .cookie-banner__btn {
+        height: 40px;
+        border-radius: 11px;
+        font-size: 0.92rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cookie-banner__card,
+    .cookie-banner__icon,
+    .cookie-banner__btn,
+    .cookie-banner__btn-check,
+    .cookie-banner__btn-check path {
+        transition-duration: 0.01s !important;
+        transition-delay: 0s !important;
+    }
+}

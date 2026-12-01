@@ -296,6 +296,9 @@
 
     function showHud(autoHide = true) {
         dom.body.classList.remove('is-hud-hidden');
+        if (typeof visualFx !== 'undefined' && visualFx && typeof visualFx.start === 'function') {
+            visualFx.start();
+        }
         clearTimeout(state.hudTimer);
         if (autoHide && !dom.video.paused && !hasOpenOverlay() && !state.isScrubbingTimeline && !state.isMiniPlayer) {
             state.hudTimer = setTimeout(() => {
@@ -343,18 +346,30 @@
             dom.ambientCanvas.height = 90;
         }
 
-        function syncTimelineWavesCanvasSize() {
+        function syncTimelineWavesCanvasSize(measuredWidth = null) {
             if (!dom.timelineWavesCanvas || !dom.timelineTrack) return;
-            const rect = dom.timelineTrack.getBoundingClientRect();
+            const widthPx = Number.isFinite(measuredWidth) && measuredWidth > 0
+                ? measuredWidth
+                : dom.timelineTrack.getBoundingClientRect().width;
             const dpr = Math.min(window.devicePixelRatio || 1, 2);
-            const w = Math.max(100, Math.round(rect.width * dpr));
+            const w = Math.max(100, Math.round(widthPx * dpr));
             const h = Math.round(26 * dpr);
             if (dom.timelineWavesCanvas.width !== w || dom.timelineWavesCanvas.height !== h) {
                 dom.timelineWavesCanvas.width = w;
                 dom.timelineWavesCanvas.height = h;
             }
         }
-        window.addEventListener('resize', syncTimelineWavesCanvasSize, { passive: true });
+        syncTimelineWavesCanvasSize();
+        if (dom.timelineTrack && typeof ResizeObserver === 'function') {
+            const timelineResizeObserver = new ResizeObserver((entries) => {
+                const entry = entries && entries[0];
+                const w = entry && entry.contentRect ? entry.contentRect.width : null;
+                syncTimelineWavesCanvasSize(w);
+            });
+            timelineResizeObserver.observe(dom.timelineTrack);
+        } else {
+            window.addEventListener('resize', () => syncTimelineWavesCanvasSize(), { passive: true });
+        }
 
         const currentColors = [
             [79, 124, 255],
@@ -520,7 +535,6 @@
         // Рисование многослойных переливающихся волн Samsung One UI прямо поверх проигранной полосы таймлайна
         function drawTimelineWaves(dt) {
             if (!timelineWavesCtx || !dom.timelineWavesCanvas || state.isMiniPlayer) return;
-            syncTimelineWavesCanvasSize();
 
             const w = dom.timelineWavesCanvas.width;
             const h = dom.timelineWavesCanvas.height;
@@ -595,8 +609,16 @@
             timelineWavesCtx.restore();
         }
 
+        function shouldRunFx() {
+            if (document.hidden) return false;
+            const isPaused = Boolean(dom.video.paused || dom.video.ended);
+            const isHudHidden = dom.body.classList.contains('is-hud-hidden');
+            if (isPaused && isHudHidden && !state.ambientEnabled) return false;
+            return true;
+        }
+
         function tick(now) {
-            if (document.hidden) {
+            if (!shouldRunFx()) {
                 rafId = null;
                 return;
             }
@@ -631,7 +653,7 @@
         }
 
         function start() {
-            if (!rafId && !document.hidden) {
+            if (!rafId && shouldRunFx()) {
                 lastFrameTime = 0;
                 rafId = requestAnimationFrame(tick);
             }
@@ -957,64 +979,142 @@
     // ==========================================================================
 
     const previewController = (() => {
-        const previewVideo = document.createElement('video');
-        previewVideo.muted = true;
-        previewVideo.playsInline = true;
-        previewVideo.preload = 'metadata';
-        previewVideo.crossOrigin = 'anonymous';
         const ctx = dom.timelinePreviewCanvas ? dom.timelinePreviewCanvas.getContext('2d') : null;
+        let previewVideo = null;
+        let pendingPreviewSrc = '';
         let currentPreviewSrc = '';
         let seekTimer = null;
+        let pendingTargetSec = null;
+        let previewErrorCount = 0;
 
-        previewVideo.addEventListener('loadeddata', () => {
-            if (ctx && previewVideo.readyState >= 2) {
+        function clearSource(keepPending = false) {
+            clearTimeout(seekTimer);
+            seekTimer = null;
+            pendingTargetSec = null;
+            currentPreviewSrc = '';
+            if (!keepPending) {
+                pendingPreviewSrc = '';
+            }
+            if (previewVideo) {
                 try {
-                    ctx.drawImage(previewVideo, 0, 0, dom.timelinePreviewCanvas.width, dom.timelinePreviewCanvas.height);
-                    dom.timelinePreviewCanvas.classList.remove('is-unavailable');
+                    previewVideo.pause();
+                    previewVideo.removeAttribute('src');
+                    previewVideo.load();
                 } catch (_) { }
             }
-        });
-
-        previewVideo.addEventListener('error', () => {
             if (dom.timelinePreviewCanvas) {
                 dom.timelinePreviewCanvas.classList.add('is-unavailable');
             }
+        }
+
+        function ensurePreviewVideo() {
+            if (previewVideo) return previewVideo;
+            const pv = document.createElement('video');
+            pv.muted = true;
+            pv.playsInline = true;
+            pv.preload = 'none';
+            pv.crossOrigin = 'anonymous';
+
+            pv.addEventListener('loadeddata', () => {
+                previewErrorCount = 0;
+                if (pendingTargetSec !== null && Number.isFinite(pv.duration) && pv.duration > 0) {
+                    const target = clamp(pendingTargetSec, 0, pv.duration);
+                    pendingTargetSec = null;
+                    if (Math.abs(pv.currentTime - target) > 0.35) {
+                        try {
+                            pv.currentTime = target;
+                            return;
+                        } catch (_) { }
+                    }
+                }
+                if (ctx && pv.readyState >= 2) {
+                    try {
+                        ctx.drawImage(pv, 0, 0, dom.timelinePreviewCanvas.width, dom.timelinePreviewCanvas.height);
+                        dom.timelinePreviewCanvas.classList.remove('is-unavailable');
+                    } catch (_) { }
+                }
+            });
+
+            pv.addEventListener('error', () => {
+                if (!currentPreviewSrc) return;
+                previewErrorCount += 1;
+                if (dom.timelinePreviewCanvas) {
+                    dom.timelinePreviewCanvas.classList.add('is-unavailable');
+                }
+                if (!state.isTrailer && previewErrorCount >= 1) {
+                    // Очищаем предпросмотр без запуска второго цикла повторов и делегируем единую обработку ошибки авторизации
+                    clearSource(false);
+                    if (window.BochflixAuth && typeof window.BochflixAuth.handleSecondaryVideoAuthError === 'function') {
+                        window.BochflixAuth.handleSecondaryVideoAuthError();
+                    }
+                }
+            });
+
+            pv.addEventListener('seeked', () => {
+                if (!ctx || pv.readyState < 2) return;
+                try {
+                    ctx.drawImage(pv, 0, 0, dom.timelinePreviewCanvas.width, dom.timelinePreviewCanvas.height);
+                    dom.timelinePreviewCanvas.classList.remove('is-unavailable');
+                } catch (_) {
+                    dom.timelinePreviewCanvas.classList.add('is-unavailable');
+                }
+            });
+
+            previewVideo = pv;
+            return pv;
+        }
+
+        document.addEventListener('bochflix:video-auth-stopped', () => {
+            if (!state.isTrailer) {
+                clearSource(false);
+            }
         });
 
-        previewVideo.addEventListener('seeked', () => {
-            if (!ctx || previewVideo.readyState < 2) return;
-            try {
-                ctx.drawImage(previewVideo, 0, 0, dom.timelinePreviewCanvas.width, dom.timelinePreviewCanvas.height);
-                dom.timelinePreviewCanvas.classList.remove('is-unavailable');
-            } catch (_) {
-                dom.timelinePreviewCanvas.classList.add('is-unavailable');
+        document.addEventListener('bochflix:auth-change', (e) => {
+            if (!state.isTrailer && e && e.detail && !e.detail.authenticated) {
+                clearSource(false);
             }
         });
 
         function setSource(src) {
-            if (!src || src === currentPreviewSrc) return;
-            currentPreviewSrc = src;
-            if (dom.timelinePreviewCanvas) {
-                dom.timelinePreviewCanvas.classList.add('is-unavailable');
-            }
-            previewVideo.src = src;
+            if (!src || src === pendingPreviewSrc) return;
+            previewErrorCount = 0;
+            pendingPreviewSrc = src;
+            // Второй <video> не грузится автоматически: очищаем активную загрузку до наведения на таймлайн
+            clearSource(true);
         }
 
         function requestFrame(timeSec) {
-            if (!currentPreviewSrc || !Number.isFinite(timeSec)) return;
+            if (!pendingPreviewSrc || !Number.isFinite(timeSec)) return;
+            if (!state.isTrailer && window.BochflixAuth && !window.BochflixAuth.isAuthenticated()) {
+                return;
+            }
+            const pv = ensurePreviewVideo();
+            if (currentPreviewSrc !== pendingPreviewSrc) {
+                previewErrorCount = 0;
+                currentPreviewSrc = pendingPreviewSrc;
+                pendingTargetSec = timeSec;
+                pv.preload = 'metadata';
+                pv.src = pendingPreviewSrc;
+                pv.load();
+                return;
+            }
             clearTimeout(seekTimer);
             seekTimer = setTimeout(() => {
-                if (!Number.isFinite(previewVideo.duration) || previewVideo.duration <= 0) return;
-                const target = clamp(timeSec, 0, previewVideo.duration);
-                if (Math.abs(previewVideo.currentTime - target) > 0.35) {
+                if (!Number.isFinite(pv.duration) || pv.duration <= 0) {
+                    pendingTargetSec = timeSec;
+                    return;
+                }
+                const target = clamp(timeSec, 0, pv.duration);
+                if (Math.abs(pv.currentTime - target) > 0.35) {
                     try {
-                        previewVideo.currentTime = target;
+                        pv.currentTime = target;
                     } catch (_) { }
                 }
-            }, 85);
+            }, 180);
         }
 
-        return { setSource, requestFrame };
+        return { setSource, clearSource, requestFrame };
     })();
 
     function updateTimelineUI(overrideRatio = null) {
@@ -1308,7 +1408,9 @@
         if (dom.ambientLayer) {
             dom.ambientLayer.style.display = state.ambientEnabled ? 'block' : 'none';
         }
-        if (!state.ambientEnabled) {
+        if (state.ambientEnabled) {
+            visualFx.start();
+        } else {
             visualFx.clearAmbientCanvas();
         }
     }
@@ -1318,6 +1420,7 @@
         safeJsonSet(STORAGE_KEYS.AMBIENT, state.ambientEnabled);
         updateAmbientUI();
         if (state.ambientEnabled) {
+            visualFx.start();
             visualFx.forceSample();
         }
         showToast(state.ambientEnabled ? 'Умное освещение включено' : 'Умное освещение выключено');
@@ -2221,9 +2324,24 @@
         activeMetadataHandler = onLoaded;
         dom.video.addEventListener('loadedmetadata', onLoaded, { once: true });
         dom.video.crossOrigin = 'anonymous';
-        dom.video.src = url;
-        dom.video.load();
-        previewController.setSource(url);
+        if (window.BochflixAuth && typeof window.BochflixAuth.guardVideoSource === 'function') {
+            window.BochflixAuth.guardVideoSource(dom.video, url, {
+                isTrailer: state.isTrailer,
+                autoPlay,
+                resumeSec,
+                onAuthorized: () => {
+                    previewController.setSource(url);
+                },
+            }).then((allowed) => {
+                if (!allowed) {
+                    dom.buffering.classList.remove('is-visible');
+                }
+            });
+        } else {
+            dom.video.src = url;
+            dom.video.load();
+            previewController.setSource(url);
+        }
         updateMediaSession(state.movie);
     }
 
@@ -2401,7 +2519,10 @@
             toggleNativePictureInPicture();
         });
 
-        dom.video.addEventListener('play', syncPlayStateUI);
+        dom.video.addEventListener('play', () => {
+            syncPlayStateUI();
+            visualFx.start();
+        });
         dom.video.addEventListener('playing', () => {
             dom.buffering.classList.remove('is-visible');
             syncPlayStateUI();
@@ -2441,7 +2562,13 @@
 
         dom.video.addEventListener('error', () => {
             dom.buffering.classList.remove('is-visible');
-            if (dom.video.hasAttribute('crossorigin') && !state.corsRetried && state.streamUrl) {
+            const isAuthed = Boolean(window.BochflixAuth && window.BochflixAuth.isAuthenticated());
+            if (
+                (state.isTrailer || isAuthed)
+                && dom.video.hasAttribute('crossorigin')
+                && !state.corsRetried
+                && state.streamUrl
+            ) {
                 state.corsRetried = true;
                 state.canReadPixels = false;
                 dom.video.removeAttribute('crossorigin');
@@ -2455,8 +2582,21 @@
             dom.errorOverlay.classList.add('is-visible');
         });
 
+        document.addEventListener('bochflix:video-auth-stopped', () => {
+            dom.buffering.classList.remove('is-visible');
+            syncPlayStateUI();
+        });
+
+        let lastRetryClickAt = 0;
         dom.btnErrorRetry.addEventListener('click', () => {
+            const now = Date.now();
+            if (now - lastRetryClickAt < 1500) return;
+            lastRetryClickAt = now;
             if (state.streamUrl) {
+                if (!state.isTrailer && window.BochflixAuth && !window.BochflixAuth.isAuthenticated()) {
+                    window.BochflixAuth.requireAuth(() => loadVideoStream(state.streamUrl, true), { mode: 'login' });
+                    return;
+                }
                 loadVideoStream(state.streamUrl, true);
             } else {
                 init();

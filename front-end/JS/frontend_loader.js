@@ -47,7 +47,7 @@ const API_CONFIG = {
     CATALOG_CATEGORIES_ENDPOINT: '/api/catalog/categories',
     CATEGORIES_PAGINATED_ENDPOINT: '/api/categories',
     MOVIES_ENDPOINT: '/api/movies',
-    POPULAR_ENDPOINT: '/api/movies?is_popular=true',
+    POPULAR_ENDPOINT: '/api/movies?is_popular=true&limit=10',
     REQUEST_TIMEOUT: 10000,
     CATEGORIES_BATCH_SIZE: 10,
     DEFAULT_CATEGORY_ICON: '../IMAGES/icons/bochflix_mini_icon.svg',
@@ -352,6 +352,14 @@ function injectLoaderStyles() {
 // 3. ПРОМО-СЛАЙДЕР БАННЕРОВ (<section class="main__slider">)
 // ==============================================================================
 
+function getRatingToneClass(rating) {
+    const num = Number(rating);
+    if (!Number.isFinite(num)) return 'rating--high';
+    if (num >= 7.0) return 'rating--high';
+    if (num >= 5.0) return 'rating--medium';
+    return 'rating--low';
+}
+
 function createSliderElement(banner) {
     const desktopUrl = resolveUrl(banner.banner_desktop_url || banner.banner);
     const mobileUrl = resolveUrl(banner.banner_mobile_url || banner.mobile_poster || desktopUrl);
@@ -364,7 +372,11 @@ function createSliderElement(banner) {
     const hasLogo = banner.logo_url && typeof banner.logo_url === 'string' && banner.logo_url.trim() !== '' && banner.logo_url !== 'null';
     const logoUrl = hasLogo ? resolveUrl(banner.logo_url.trim()) : null;
 
-    const rating = banner.rating ? Number(banner.rating).toFixed(1) : '7.5';
+    const ratingValue = banner.rating != null ? Number(banner.rating) : 7.5;
+    const rating = ratingValue.toFixed(1);
+    const ratingToneClass = getRatingToneClass(ratingValue);
+    const imdbLogoHtml = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 22" class="rating-source-logo" aria-hidden="true"><text x="28" y="11.5" text-anchor="middle" dominant-baseline="central" fill="currentColor" font-family="Impact, \'Arial Black\', \'Helvetica Neue\', Arial, sans-serif" font-size="20" font-weight="900" letter-spacing="-0.4">IMDb</text></svg>';
+    const ratingTitleAttr = ' title="Рейтинг IMDb"';
     const duration = banner.duration || '2 ч';
     const quality = banner.quality || 'FHD';
     const year = banner.year || '2024';
@@ -407,10 +419,10 @@ function createSliderElement(banner) {
         <div class="item-poster__wrapper">
             <div class="main__item-poster-brand">
                 ${logoHtml}
-                <div class="poster-info__item poster-info__item--rating mobile-rating" id="quality">${escapeHtml(rating)}</div>
+                <div class="poster-info__item poster-info__item--rating mobile-rating ${ratingToneClass}" id="quality"${ratingTitleAttr}>${imdbLogoHtml}<span class="rating-value">${escapeHtml(rating)}</span></div>
             </div>
             <div class="main__item-poster-info">
-                <div class="poster-info__item poster-info__item--rating desktop-rating" id="quality">${escapeHtml(rating)}</div>
+                <div class="poster-info__item poster-info__item--rating desktop-rating ${ratingToneClass}" id="quality"${ratingTitleAttr}>${imdbLogoHtml}<span class="rating-value">${escapeHtml(rating)}</span></div>
                 <div class="poster-info__item poster-info__item--year">${escapeHtml(year)}</div>
                 ${durationHtml}
                 <div class="poster-info__item poster-info__item--quality">${escapeHtml(quality)}</div>
@@ -715,6 +727,9 @@ async function loadAndRenderPopularMovies() {
         try {
             movies = await apiFetch(API_CONFIG.POPULAR_ENDPOINT);
         } catch (e) {
+            if (e && (e.status === 429 || e.status >= 500 || !e.status)) {
+                throw e;
+            }
             movies = [];
         }
 
@@ -809,6 +824,8 @@ class InfiniteCategoriesLoader {
         this.hasMore = true;
         this.sentinel = null;
         this.observer = null;
+        this.batchCount = 0;
+        this.maxBatches = 50;
     }
 
     init() {
@@ -841,7 +858,12 @@ class InfiniteCategoriesLoader {
 
     async loadNextBatch() {
         if (this.isLoading || !this.hasMore) return;
+        if (this.batchCount >= this.maxBatches) {
+            this.finishLoading();
+            return;
+        }
         this.isLoading = true;
+        this.batchCount += 1;
 
         try {
             const endpoint = `${API_CONFIG.CATEGORIES_PAGINATED_ENDPOINT}?offset=${this.offset}&limit=${this.limit}&exclude_popular=true`;
@@ -867,8 +889,8 @@ class InfiniteCategoriesLoader {
             this.offset += categories.length;
             console.log(`[Bochflix Loader] Добавлено ${validCategories.length} категорий в main__other (offset: ${this.offset})`);
 
-            // Если пришло меньше лимита, все категории в БД загружены
-            if (categories.length < this.limit) {
+            // Если пришло меньше лимита или все категории порции были отфильтрованы без роста DOM — завершаем
+            if (categories.length < this.limit || validCategories.length === 0) {
                 this.finishLoading();
             }
         } catch (err) {
@@ -969,6 +991,12 @@ async function initBochflixLoader() {
     });
     window.addEventListener('online', () => {
         try {
+            const now = Date.now();
+            const lastReload = Number(sessionStorage.getItem('bochflix_last_online_reload') || '0');
+            if (now - lastReload < 10000) {
+                return;
+            }
+            sessionStorage.setItem('bochflix_last_online_reload', String(now));
             sessionStorage.removeItem('bochflix_show_404');
         } catch (_) {}
         if (window.location.search.includes('error=')) {

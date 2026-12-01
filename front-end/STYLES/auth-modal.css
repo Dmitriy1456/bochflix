@@ -1,0 +1,1056 @@
+/* ==============================================================================
+ * BOCHFLIX — KINO ID AUTH MODAL (auth-modal.css)
+ * Интеграция карточки .profile из Project_28 в виде глобального модального окна
+ * с 3px blur-фоном, плавными анимациями и адаптацией под все экраны.
+ * ============================================================================== */
+
+/* Блокировка прокрутки страницы при открытом модальном окне */
+html.auth-modal-open,
+body.auth-modal-open {
+    overflow: hidden !important;
+    overscroll-behavior: none;
+}
+
+body.auth-modal-open {
+    padding-right: var(--auth-scrollbar-comp, 0px);
+}
+
+/* Интерактивный курсор для триггеров открытия */
+.header__right-button,
+.header__right-profile,
+.aside__profile--mobile {
+    cursor: pointer;
+}
+
+/* Нейтральное состояние кнопки входа до ответа /auth/me (без мигания "Вход") */
+.header__right-button.is-auth-pending {
+    visibility: hidden;
+    pointer-events: none;
+}
+
+/* Глобальный оверлей модального окна --------------------------------------- */
+.auth-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: max(16px, env(safe-area-inset-top, 0px))
+             max(16px, env(safe-area-inset-right, 0px))
+             max(16px, env(safe-area-inset-bottom, 0px))
+             max(16px, env(safe-area-inset-left, 0px));
+    box-sizing: border-box;
+    font-family: 'Namu', sans-serif;
+    color: #ffffff;
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.auth-modal:not(.is-open):not(.is-closing),
+.auth-modal[hidden] {
+    display: none;
+}
+
+.auth-modal.is-closing {
+    pointer-events: none;
+}
+
+/* Размытие заднего фона 3px вынесено на отдельный фиксированный слой:
+   постоянный радиус blur(3px) с плавной анимацией только opacity не нагружает GPU */
+.auth-modal__backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    background: rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+    opacity: 0;
+    touch-action: none;
+    transition: opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.auth-modal.is-open .auth-modal__backdrop,
+.auth-modal.is-closing .auth-modal__backdrop {
+    will-change: opacity;
+}
+
+.auth-modal.is-open .auth-modal__backdrop {
+    opacity: 1;
+}
+
+.auth-modal.is-closing .auth-modal__backdrop {
+    opacity: 0;
+}
+
+/* Карточка .profile (полное сохранение визуала и интерактивности Project_28) */
+.auth-modal .profile {
+    position: relative;
+    z-index: 1;
+    width: 500px;
+    max-width: 100%;
+    height: 600px;
+    max-height: 100%;
+    margin: auto;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    background: linear-gradient(-45deg, rgba(0, 0, 0, 1) 0%, rgb(10, 10, 10) 50%, rgba(0, 0, 0, 1) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 30px;
+    padding: 10px;
+    box-sizing: border-box;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.78);
+    outline: none;
+    opacity: 0;
+    transform: translate3d(0, 20px, 0) scale(0.96);
+    transition: opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+                transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+                border-color 0.3s ease;
+}
+
+.auth-modal .profile::-webkit-scrollbar {
+    display: none;
+}
+
+.auth-modal.is-open .profile,
+.auth-modal.is-closing .profile {
+    will-change: opacity, transform;
+}
+
+.auth-modal.is-open .profile {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+}
+
+.auth-modal.is-closing .profile {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.96);
+}
+
+.auth-modal .profile-icon {
+    width: 1.7rem;
+    height: 1.7rem;
+}
+
+/* profile__header ---------------------------------------------------------- */
+.auth-modal .profile__header {
+    position: absolute;
+    top: 25px;
+    right: 25px;
+    z-index: 2;
+}
+
+.auth-modal .profile__header--img {
+    display: block;
+    cursor: pointer;
+    transform: rotate(180deg);
+    opacity: 0.5;
+    transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.auth-modal .profile__header--img:focus-visible {
+    opacity: 1;
+    outline: 2px solid rgba(255, 255, 255, 0.6);
+    outline-offset: 4px;
+    border-radius: 6px;
+}
+
+/* profile__title ----------------------------------------------------------- */
+.auth-modal .profile__title {
+    width: 100%;
+    height: auto;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    margin-top: auto;
+    margin-bottom: 30px;
+}
+
+.auth-modal .profile__title--img {
+    width: auto;
+    height: 3rem;
+}
+
+.auth-modal .profile__title--text {
+    font-size: 3rem;
+    font-weight: 600;
+    line-height: 1;
+}
+
+/* profile__main ------------------------------------------------------------ */
+.auth-modal .profile__main {
+    width: 100%;
+    height: auto;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+}
+
+.auth-modal .profile__field {
+    width: 80%;
+    margin-bottom: 10px;
+}
+
+.auth-modal .profile__field--confirm {
+    display: grid;
+    grid-template-rows: 1fr;
+    opacity: 1;
+    margin-bottom: 10px;
+    transition: grid-template-rows 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+                opacity 0.24s ease,
+                margin-bottom 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+                transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+    transform: translateY(0);
+}
+
+.auth-modal .profile__field--inner {
+    overflow: hidden;
+}
+
+.auth-modal .profile__field--confirm.is-hidden {
+    grid-template-rows: 0fr;
+    opacity: 0;
+    margin-bottom: 0;
+    transform: translateY(-6px);
+    pointer-events: none;
+}
+
+.auth-modal .input-box {
+    width: 100%;
+    height: 55px;
+    border-radius: 15px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    display: flex;
+    align-items: center;
+    padding: 0 18px 0 16px;
+    gap: 12px;
+    box-sizing: border-box;
+    transition: border-color 0.3s ease, background-color 0.3s ease;
+}
+
+.auth-modal .input-box:focus-within {
+    border-color: rgba(255, 255, 255, 0.45);
+    background: rgba(255, 255, 255, 0.07);
+}
+
+.auth-modal .input-box.is-error {
+    border-color: rgba(255, 95, 95, 0.75);
+    animation: fieldShake 0.36s ease;
+}
+
+.auth-modal .input-box__icon {
+    position: relative;
+    width: 1.45rem;
+    height: 1.45rem;
+    flex-shrink: 0;
+    color: rgba(255, 255, 255, 0.4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: color 0.3s ease, transform 0.3s ease;
+}
+
+.auth-modal .input-box__icon svg,
+.auth-modal .input-box__img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.auth-modal .input-box__img {
+    opacity: 0.4;
+    transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.auth-modal .input-box:focus-within .input-box__icon {
+    color: rgba(255, 255, 255, 0.88);
+    transform: scale(1.03);
+}
+
+.auth-modal .input-box:focus-within .input-box__img {
+    opacity: 0.88;
+}
+
+.auth-modal .lock-shackle {
+    stroke-dasharray: 100 100;
+    stroke-dashoffset: 0;
+    transform: translateY(0);
+    transition: stroke-dasharray 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+                transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.auth-modal .lock-keyhole {
+    transform-origin: 800px 1085px;
+    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.auth-modal .profile.is-password-visible .input-box__icon--lock {
+    color: rgba(255, 255, 255, 0.92);
+}
+
+.auth-modal .profile.is-password-visible .lock-shackle {
+    stroke-dasharray: 76 100;
+    transform: translateY(-54px);
+}
+
+.auth-modal .profile.is-password-visible .lock-keyhole {
+    transform: scaleY(1.12);
+}
+
+.auth-modal .profile__main--input {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 1.15rem;
+    font-weight: 600;
+    -webkit-user-select: text;
+    -moz-user-select: text;
+    user-select: text;
+}
+
+.auth-modal .profile__main--input::placeholder {
+    color: #ffffff;
+    opacity: 0.3;
+    transition: opacity 0.25s ease;
+}
+
+.auth-modal .profile__main--input:focus::placeholder {
+    opacity: 0.18;
+}
+
+/* Custom show-password checkbox -------------------------------------------- */
+.auth-modal .password-toggle {
+    position: relative;
+    width: 80%;
+    margin: 2px 0 6px;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    padding: 2px 2px;
+}
+
+.auth-modal .password-toggle__native {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+}
+
+.auth-modal .password-toggle__box {
+    width: 19px;
+    height: 19px;
+    border-radius: 6px;
+    border: 1.5px solid rgba(255, 255, 255, 0.25);
+    background: rgba(255, 255, 255, 0.03);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: #000000;
+    transition: border-color 0.25s ease,
+                background-color 0.25s ease,
+                box-shadow 0.25s ease,
+                transform 0.2s ease;
+}
+
+.auth-modal .password-toggle__check {
+    width: 13px;
+    height: 13px;
+}
+
+.auth-modal .password-toggle__check path {
+    stroke-dasharray: 24;
+    stroke-dashoffset: 24;
+    transition: stroke-dashoffset 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.auth-modal .password-toggle__text {
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.5);
+    transition: color 0.25s ease;
+}
+
+.auth-modal .password-toggle__native:checked + .password-toggle__box {
+    background: #ffffff;
+    border-color: #ffffff;
+    box-shadow: 0 0 10px rgba(255, 255, 255, 0.3);
+    transform: scale(1.04);
+}
+
+.auth-modal .password-toggle__native:checked + .password-toggle__box .password-toggle__check path {
+    stroke-dashoffset: 0;
+}
+
+.auth-modal .password-toggle__native:checked ~ .password-toggle__text {
+    color: rgba(255, 255, 255, 0.92);
+}
+
+.auth-modal .password-toggle__native:focus-visible + .password-toggle__box {
+    outline: 2px solid rgba(255, 255, 255, 0.55);
+    outline-offset: 2px;
+}
+
+/* Primary button & account icon hover animation ---------------------------- */
+.auth-modal .profile__main--btn {
+    width: 80%;
+    height: 55px;
+    border: 0;
+    outline: none;
+    border-radius: 15px;
+    font-family: inherit;
+    font-size: 1.2rem;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: white;
+    color: #000000;
+    transition: transform 0.3s ease, box-shadow 0.3s ease, opacity 0.2s ease;
+}
+
+.auth-modal .profile__main--btn:disabled,
+.auth-modal .profile__main--btn.is-loading {
+    opacity: 0.72;
+    cursor: wait;
+    pointer-events: none;
+    transform: none;
+    box-shadow: none;
+}
+
+.auth-modal .btn-text {
+    display: inline-block;
+    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.auth-modal .btn-account {
+    position: relative;
+    width: 0;
+    height: 1.65rem;
+    margin-left: 0;
+    opacity: 0;
+    overflow: hidden;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+                margin-left 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+                opacity 0.25s ease;
+}
+
+.auth-modal .btn-account__svg {
+    position: absolute;
+    width: 1.65rem;
+    height: 1.65rem;
+    display: none;
+}
+
+.auth-modal .profile:not(.is-login) .btn-account__svg--outline {
+    display: block;
+}
+
+.auth-modal .profile.is-login .btn-account__svg--filled {
+    display: block;
+}
+
+/* Outline account icon (single-line draw matching account_line.svg) */
+.auth-modal .account-part {
+    stroke-dasharray: 100;
+    stroke-dashoffset: 100;
+    transition: stroke-dashoffset 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.auth-modal .account-part--head {
+    transition-delay: 0.05s;
+}
+
+.auth-modal .account-part--body {
+    transition-duration: 0.38s;
+    transition-delay: 0.3s;
+}
+
+/* Filled account icon (account.svg): trace + smooth fill */
+.auth-modal .account-fill-part {
+    fill: rgba(0, 0, 0, 0);
+    stroke: #000000;
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-opacity: 1;
+    stroke-dasharray: 100;
+    stroke-dashoffset: 100;
+    transform-origin: center;
+    transform: scale(0.88);
+    transition: stroke-dashoffset 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+                fill 0.26s ease 0.18s,
+                stroke-opacity 0.2s ease 0.26s,
+                transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.auth-modal .account-fill-part--body {
+    transition-delay: 0.06s, 0.22s, 0.3s, 0.06s;
+}
+
+/* profile__line ------------------------------------------------------------ */
+.auth-modal .profile__line {
+    width: 60%;
+    height: 1.5px;
+    flex-shrink: 0;
+    background-color: rgb(54, 54, 54);
+    margin: 20px 0;
+}
+
+/* profile__footer ---------------------------------------------------------- */
+.auth-modal .profile__footer {
+    width: 75%;
+    flex-shrink: 0;
+    margin-bottom: auto;
+    text-align: center;
+    font-size: 0.95rem;
+    font-weight: 600;
+    line-height: 1.4;
+    color: #6a6969;
+}
+
+.auth-modal #link {
+    color: #b9b9b9;
+    cursor: pointer;
+    text-decoration: underline;
+    transition: color 0.25s ease;
+}
+
+.auth-modal #link:focus-visible {
+    color: #ffffff;
+    outline: 2px solid rgba(255, 255, 255, 0.55);
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+
+/* animation ---------------------------------------------------------------- */
+@keyframes fieldShake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-5px); }
+    40% { transform: translateX(5px); }
+    60% { transform: translateX(-3px); }
+    80% { transform: translateX(3px); }
+}
+
+/* Hover-эффекты строго при поддержке наведения (не залипают на тач-экранах) */
+@media (hover: hover) {
+    .auth-modal .profile:hover {
+        border: 1px solid rgba(255, 255, 255, 0.5);
+    }
+
+    .auth-modal .profile__header--img:hover {
+        opacity: 1;
+        transform: scale(1.1) rotate(180deg);
+    }
+
+    .auth-modal .input-box:hover {
+        border-color: rgba(255, 255, 255, 0.25);
+    }
+
+    .auth-modal .password-toggle:hover .password-toggle__box {
+        border-color: rgba(255, 255, 255, 0.6);
+    }
+
+    .auth-modal .password-toggle:hover .password-toggle__text {
+        color: rgba(255, 255, 255, 0.8);
+    }
+
+    .auth-modal .profile__main--btn:not(:disabled):hover {
+        transform: scale(1.05);
+        box-shadow: 0 0 10px 1px rgba(255, 255, 255, 0.5);
+    }
+
+    .auth-modal .profile__main--btn:not(:disabled):hover .btn-account {
+        width: 1.65rem;
+        margin-left: 10px;
+        opacity: 1;
+    }
+
+    .auth-modal .profile__main--btn:not(:disabled):hover .account-part {
+        stroke-dashoffset: 0;
+    }
+
+    .auth-modal .profile__main--btn:not(:disabled):hover .account-fill-part {
+        stroke-dashoffset: 0;
+        fill: rgba(0, 0, 0, 1);
+        stroke-opacity: 0;
+        transform: scale(1);
+    }
+
+    .auth-modal #link:hover {
+        color: #ffffff;
+    }
+}
+
+.auth-modal .profile__main--btn:not(:disabled):active {
+    transform: scale(0.99);
+}
+
+/* Адаптивность для планшетов и компактных ноутбуков (<= 1279px) ------------- */
+@media (max-width: 1279px) {
+    .auth-modal .profile {
+        width: min(368px, 100%);
+        height: auto;
+        border-radius: 24px;
+        padding: 30px 10px 24px;
+        gap: 6px;
+    }
+
+    .auth-modal .profile__header {
+        top: 18px;
+        right: 18px;
+    }
+
+    .auth-modal .profile-icon {
+        width: 1.4rem;
+        height: 1.4rem;
+    }
+
+    .auth-modal .profile__title {
+        margin-bottom: 16px;
+    }
+
+    .auth-modal .profile__title--img {
+        height: 2.2rem;
+    }
+
+    .auth-modal .profile__title--text {
+        font-size: 2.2rem;
+    }
+
+    .auth-modal .profile__field,
+    .auth-modal .password-toggle,
+    .auth-modal .profile__main--btn,
+    .auth-modal .profile__footer {
+        width: 84%;
+    }
+
+    .auth-modal .profile__field,
+    .auth-modal .profile__field--confirm {
+        margin-bottom: 8px;
+    }
+
+    .auth-modal .input-box {
+        height: 45px;
+        border-radius: 13px;
+        padding: 0 14px 0 13px;
+        gap: 10px;
+    }
+
+    .auth-modal .input-box__icon {
+        width: 1.2rem;
+        height: 1.2rem;
+    }
+
+    .auth-modal .profile__main--input {
+        font-size: 1rem;
+    }
+
+    .auth-modal .password-toggle {
+        margin: 2px 0 4px;
+        gap: 8px;
+    }
+
+    .auth-modal .password-toggle__box {
+        width: 17px;
+        height: 17px;
+        border-radius: 5px;
+    }
+
+    .auth-modal .password-toggle__check {
+        width: 11px;
+        height: 11px;
+    }
+
+    .auth-modal .password-toggle__text {
+        font-size: 0.83rem;
+    }
+
+    .auth-modal .profile__main--btn {
+        height: 45px;
+        border-radius: 13px;
+        font-size: 1.02rem;
+        margin-top: 7px;
+    }
+
+    .auth-modal .btn-account,
+    .auth-modal .btn-account__svg {
+        height: 1.3rem;
+    }
+
+    .auth-modal .btn-account__svg {
+        width: 1.3rem;
+    }
+
+    .auth-modal .profile__line {
+        width: 54%;
+        margin: 13px 0;
+    }
+
+    .auth-modal .profile__footer {
+        font-size: 0.82rem;
+        line-height: 1.35;
+    }
+}
+
+@media (max-width: 1279px) and (hover: hover) {
+    .auth-modal .profile__main--btn:not(:disabled):hover .btn-account {
+        width: 1.3rem;
+        margin-left: 8px;
+    }
+}
+
+/* Адаптивность для смартфонов (<= 767px) ----------------------------------- */
+@media (max-width: 767px) {
+    .auth-modal {
+        padding: max(16px, env(safe-area-inset-top, 0px))
+                 max(18px, env(safe-area-inset-right, 0px))
+                 max(16px, env(safe-area-inset-bottom, 0px))
+                 max(18px, env(safe-area-inset-left, 0px));
+    }
+
+    .auth-modal .profile {
+        width: min(336px, 100%);
+        border-radius: 22px;
+        padding: 26px 8px 20px;
+        gap: 5px;
+    }
+
+    .auth-modal .profile__header {
+        top: 15px;
+        right: 15px;
+    }
+
+    .auth-modal .profile-icon {
+        width: 1.3rem;
+        height: 1.3rem;
+    }
+
+    .auth-modal .profile__title {
+        margin-bottom: 14px;
+    }
+
+    .auth-modal .profile__title--img {
+        height: 1.95rem;
+    }
+
+    .auth-modal .profile__title--text {
+        font-size: 1.95rem;
+    }
+
+    .auth-modal .profile__field,
+    .auth-modal .password-toggle,
+    .auth-modal .profile__main--btn,
+    .auth-modal .profile__footer {
+        width: 86%;
+    }
+
+    .auth-modal .input-box {
+        height: 43px;
+        border-radius: 12px;
+        padding: 0 12px 0 11px;
+        gap: 9px;
+    }
+
+    .auth-modal .input-box__icon {
+        width: 1.15rem;
+        height: 1.15rem;
+    }
+
+    .auth-modal .profile__main--btn {
+        height: 43px;
+        border-radius: 12px;
+        font-size: 0.98rem;
+        margin-top: 6px;
+    }
+
+    .auth-modal .profile__line {
+        width: 52%;
+        height: 1px;
+        margin: 11px 0;
+    }
+
+    .auth-modal .profile__footer {
+        font-size: 0.79rem;
+        line-height: 1.34;
+    }
+}
+
+/* Стандартные и узкие смартфоны (<= 540px) --------------------------------- */
+@media (max-width: 540px) {
+    .auth-modal {
+        padding: max(14px, env(safe-area-inset-top, 0px))
+                 max(16px, env(safe-area-inset-right, 0px))
+                 max(14px, env(safe-area-inset-bottom, 0px))
+                 max(16px, env(safe-area-inset-left, 0px));
+    }
+
+    .auth-modal .profile {
+        width: min(318px, 100%);
+        border-radius: 20px;
+        padding: 24px 6px 19px;
+    }
+
+    .auth-modal .profile__header {
+        top: 14px;
+        right: 14px;
+    }
+
+    .auth-modal .profile-icon {
+        width: 1.22rem;
+        height: 1.22rem;
+    }
+
+    .auth-modal .profile__title {
+        margin-bottom: 13px;
+    }
+
+    .auth-modal .profile__title--img {
+        height: 1.82rem;
+    }
+
+    .auth-modal .profile__title--text {
+        font-size: 1.82rem;
+    }
+
+    .auth-modal .profile__field,
+    .auth-modal .profile__field--confirm {
+        margin-bottom: 7px;
+    }
+
+    .auth-modal .input-box {
+        height: 41px;
+        border-radius: 11px;
+        padding: 0 12px 0 11px;
+        gap: 8px;
+    }
+
+    .auth-modal .input-box__icon {
+        width: 1.08rem;
+        height: 1.08rem;
+    }
+
+    .auth-modal .password-toggle__box {
+        width: 16px;
+        height: 16px;
+    }
+
+    .auth-modal .password-toggle__text {
+        font-size: 0.79rem;
+    }
+
+    .auth-modal .profile__main--btn {
+        height: 41px;
+        border-radius: 11px;
+        font-size: 0.94rem;
+        margin-top: 5px;
+    }
+
+    .auth-modal .profile__line {
+        margin: 10px 0;
+    }
+
+    .auth-modal .profile__footer {
+        font-size: 0.76rem;
+        line-height: 1.32;
+    }
+}
+
+/* Ультра-узкие экраны (<= 350px) ------------------------------------------- */
+@media (max-width: 350px) {
+    .auth-modal {
+        padding: 10px;
+    }
+
+    .auth-modal .profile {
+        width: 100%;
+        border-radius: 18px;
+        padding: 22px 4px 18px;
+    }
+
+    .auth-modal .profile__field,
+    .auth-modal .password-toggle,
+    .auth-modal .profile__main--btn,
+    .auth-modal .profile__footer {
+        width: 90%;
+    }
+
+    .auth-modal .profile__title--img {
+        height: 1.7rem;
+    }
+
+    .auth-modal .profile__title--text {
+        font-size: 1.7rem;
+    }
+
+    .auth-modal .input-box,
+    .auth-modal .profile__main--btn {
+        height: 39px;
+    }
+}
+
+/* Невысокие экраны (ноутбуки с малой высотой окна и альбомная ориентация) --- */
+@media (max-height: 650px) {
+    .auth-modal {
+        padding: max(10px, env(safe-area-inset-top, 0px))
+                 max(12px, env(safe-area-inset-right, 0px))
+                 max(10px, env(safe-area-inset-bottom, 0px))
+                 max(12px, env(safe-area-inset-left, 0px));
+    }
+
+    .auth-modal .profile {
+        height: auto;
+        max-height: 100%;
+        padding: 20px 8px 16px;
+        gap: 5px;
+        border-radius: 20px;
+    }
+
+    .auth-modal .profile__header {
+        top: 14px;
+        right: 14px;
+    }
+
+    .auth-modal .profile-icon {
+        width: 1.25rem;
+        height: 1.25rem;
+    }
+
+    .auth-modal .profile__title {
+        margin-bottom: 11px;
+    }
+
+    .auth-modal .profile__title--img {
+        height: 1.85rem;
+    }
+
+    .auth-modal .profile__title--text {
+        font-size: 1.85rem;
+    }
+
+    .auth-modal .profile__field,
+    .auth-modal .profile__field--confirm {
+        margin-bottom: 6px;
+    }
+
+    .auth-modal .input-box,
+    .auth-modal .profile__main--btn {
+        height: 40px;
+        border-radius: 11px;
+    }
+
+    .auth-modal .profile__main--input {
+        font-size: 1rem;
+    }
+
+    .auth-modal .profile__main--btn {
+        font-size: 0.94rem;
+        margin-top: 5px;
+    }
+
+    .auth-modal .profile__line {
+        margin: 9px 0;
+    }
+
+    .auth-modal .profile__footer {
+        font-size: 0.76rem;
+    }
+}
+
+@media (min-width: 768px) and (max-height: 650px) {
+    .auth-modal .profile {
+        width: min(368px, 100%);
+    }
+}
+
+@media (max-height: 450px) {
+    .auth-modal .profile {
+        padding: 16px 6px 14px;
+        border-radius: 18px;
+        gap: 4px;
+    }
+
+    .auth-modal .profile__header {
+        top: 12px;
+        right: 12px;
+    }
+
+    .auth-modal .profile__title {
+        margin-bottom: 9px;
+    }
+
+    .auth-modal .profile__title--img {
+        height: 1.7rem;
+    }
+
+    .auth-modal .profile__title--text {
+        font-size: 1.7rem;
+    }
+
+    .auth-modal .input-box,
+    .auth-modal .profile__main--btn {
+        height: 38px;
+        border-radius: 10px;
+    }
+
+    .auth-modal .profile__line {
+        margin: 8px 0;
+    }
+
+    .auth-modal .profile__footer {
+        font-size: 0.74rem;
+    }
+}
+
+@media (min-width: 768px) and (max-height: 450px) {
+    .auth-modal .profile {
+        width: min(336px, 100%);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .auth-modal__backdrop,
+    .auth-modal .profile,
+    .auth-modal .profile__field--confirm,
+    .auth-modal .lock-shackle,
+    .auth-modal .lock-keyhole,
+    .auth-modal .password-toggle__check path,
+    .auth-modal .btn-account,
+    .auth-modal .account-part,
+    .auth-modal .account-fill-part {
+        transition-duration: 0.01s !important;
+        transition-delay: 0s !important;
+    }
+}
