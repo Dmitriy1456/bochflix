@@ -37,10 +37,10 @@ from backend.utils.video_meta import (
 )
 
 try:
-    from remux_to_monolithic import is_fragmented_mp4, remux_file_to_monolithic
+    from scripts.remux_to_monolithic import is_fragmented_mp4, remux_file_to_monolithic
 except ImportError:
     sys.path.insert(0, str(BASE_DIR))
-    from remux_to_monolithic import is_fragmented_mp4, remux_file_to_monolithic
+    from scripts.remux_to_monolithic import is_fragmented_mp4, remux_file_to_monolithic
 
 
 def check_and_remux_video(video_path: Path) -> bool:

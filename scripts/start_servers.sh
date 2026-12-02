@@ -3,7 +3,8 @@
 # Скрипт запуска серверов Bochflix (Nginx + FastAPI)
 # ==============================================================================
 
-PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$PROJECT_DIR" || exit 1
 
 BACKGROUND=false
@@ -21,7 +22,7 @@ OLD_8080=$(lsof -ti :8080 2>/dev/null)
 
 if [ -n "$OLD_8000" ] || [ -n "$OLD_8080" ]; then
     echo "[*] Обнаружены старые процессы. Очищаем перед запуском..."
-    ./stop_servers.sh > /dev/null 2>&1
+    "$SCRIPT_DIR/stop_servers.sh" > /dev/null 2>&1
     sleep 1
 fi
 
@@ -61,7 +62,7 @@ if [ "$BACKGROUND" = true ]; then
     echo $FASTAPI_PID > .fastapi.pid
     sleep 1
     echo "✅ Все сервисы запущены в фоне!"
-    echo "   Для остановки используйте: ./stop_servers.sh"
+    echo "   Для остановки используйте: ./server.sh stop"
     echo "   Для просмотра логов FastAPI: tail -f uvicorn.log"
     echo "=========================================="
     exit 0

@@ -17,13 +17,13 @@ shift
 
 case "$COMMAND" in
     start)
-        ./start_servers.sh "$@"
+        ./scripts/start_servers.sh "$@"
         ;;
     stop)
-        ./stop_servers.sh
+        ./scripts/stop_servers.sh
         ;;
     restart)
-        ./restart_servers.sh "$@"
+        ./scripts/restart_servers.sh "$@"
         ;;
     status)
         echo "=========================================="
@@ -65,11 +65,6 @@ case "$COMMAND" in
         echo "  ./server.sh stop       - Полная остановка всех сервисов"
         echo "  ./server.sh restart    - Перезапуск всех сервисов"
         echo "  ./server.sh status     - Проверка статуса (порты 8000 и 8080)"
-        echo ""
-        echo "Также доступны отдельные скрипты:"
-        echo "  ./start.sh   / ./start_servers.sh"
-        echo "  ./stop.sh    / ./stop_servers.sh"
-        echo "  ./restart.sh / ./restart_servers.sh"
         exit 1
         ;;
 esac

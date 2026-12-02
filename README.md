@@ -43,7 +43,7 @@ flowchart LR
     Nginx -->|Прокси /api/* -> :8000| FastAPI["FastAPI + Uvicorn (backend/main.py)"]
     Nginx -->|Zero-copy sendfile + mp4_module| Media["media/ (video, posters, banners, logos, trailers)"]
     FastAPI -->|SQLAlchemy 2.0| SQLite[("data/cinema.db (movies, categories)")]
-    CLI["manage_db.py / remux_to_monolithic.py"] -->|Импорт + faststart MP4 + метаданные| Media
+    CLI["manage_db.py / scripts/remux_to_monolithic.py"] -->|Импорт + faststart MP4 + метаданные| Media
     CLI -->|Запись фильмов и категорий| SQLite
 ```
 
@@ -65,8 +65,9 @@ gemini-project-2/
 │       ├── category_parser.py      # Отказоустойчивый парсер category_ids
 │       ├── rating_sync.py          # Автообновление рейтингов IMDb через OMDb API
 │       └── video_meta.py           # Извлечение длительности и разрешения видео
-├── db/                             # Схема БД и миграции
+├── db/                             # Схема БД и миграции (schema.sql, migrate_schema.py, migrate_duration_sec.py)
 ├── docs/                           # Документация проекта и гайды
+├── scripts/                        # Служебные скрипты (start/stop/restart_servers.sh, remux_to_monolithic.py)
 ├── front-end/                      # Клиентская часть (Vanilla JS, HTML5, CSS3)
 │   ├── HTML/                       # index.html, catalog.html, information.html, movie.html, error.html
 │   ├── JS/                         # frontend_loader.js, script.js, catalog.js, information.js, movie.js, auth-*.js
@@ -80,12 +81,8 @@ gemini-project-2/
 ├── media/                          # Медиахранилище (video/, posters/, banners/, logos/, trailers/, icons/)
 ├── tests/                          # Автотесты API, рейтингов и безопасности (pytest)
 ├── manage_db.py                    # Интерактивная CLI-утилита наполнения и управления БД
-├── remux_to_monolithic.py          # Проверка и перепаковка fMP4 -> монолитный faststart MP4
-├── migrate_schema.py               # Скрипт миграции схемы БД
 ├── run_server.py                   # Запуск Uvicorn-сервера
-├── start_servers.sh                # Запуск Nginx (:8080) и FastAPI (:8000)
-├── stop_servers.sh                 # Остановка сервисов
-├── restart_servers.sh              # Перезапуск сервисов
+├── server.sh                       # Единый скрипт управления серверами (start, stop, restart, status)
 ├── requirements.txt                # Python-зависимости
 └── .env.example                    # Шаблон переменных окружения
 ```
@@ -125,7 +122,7 @@ gemini-project-2/
 | `GET` | `/api/v1/banners` | Фильмы для главного промо-слайдера (`is_hero_banner = True`) |
 
 ### 4. CLI-управление и обработка видео
-- **`manage_db.py`** — пошаговый интерактивный мастер добавления фильмов: генерация `PNR`, автопарсинг метаданных видео (`video_meta.py`), проверка фрагментации MP4 и склейка/оптимизация `moov` в начало файла (`faststart` через `remux_to_monolithic.py`), перенос медиафайлов в `media/` по шаблонам `<PNR>_poster`, `<PNR>_desktop`, `<PNR>_mobile`, `<PNR>_logo`, `<PNR>_trailer`.
+- **`manage_db.py`** — пошаговый интерактивный мастер добавления фильмов: генерация `PNR`, автопарсинг метаданных видео (`video_meta.py`), проверка фрагментации MP4 и склейка/оптимизация `moov` в начало файла (`faststart` через `scripts/remux_to_monolithic.py`), перенос медиафайлов в `media/` по шаблонам `<PNR>_poster`, `<PNR>_desktop`, `<PNR>_mobile`, `<PNR>_logo`, `<PNR>_trailer`.
 - **`deploy/nginx.conf`** — раздача статики `front-end/`, проксирование `/api/` на `127.0.0.1:8000` и zero-copy стриминг видео `/movie/video/` с поддержкой `mp4` псевдостриминга и `Accept-Ranges: bytes`.
 
 ---
@@ -139,7 +136,7 @@ source .venv/bin/activate
 pip install -r requirements.txt
 
 # 2. Запустить Nginx (:8080) и FastAPI (:8000)
-./start_servers.sh
+./server.sh start
 
 # 3. Открыть в браузере
 # Сайт:       http://localhost:8080
@@ -157,17 +154,17 @@ python3 manage_db.py
 ```
 
 Он позволяет внести все данные о фильме и пересобирает MP4 в монолитный формат, если файл оказался фрагментарным (т.к. nginx  в стоке не поддерживает передачу фрагментарных MP4)
-Преобразовать файлы можно и самостоятельно: напрямую вызвав скрипт `remux_to_monolithic.py`
+Преобразовать файлы можно и самостоятельно: напрямую вызвав скрипт `scripts/remux_to_monolithic.py`
 
 ```bash
 # 1. Проверить статус всех файлов в папке media (без изменений):
-.venv/bin/python remux_to_monolithic.py --check-only
+.venv/bin/python scripts/remux_to_monolithic.py --check-only
 
 # 2. Перепаковать конкретный файл:
-.venv/bin/python remux_to_monolithic.py media/video/Y8967C.mp4
+.venv/bin/python scripts/remux_to_monolithic.py media/video/Y8967C.mp4
 
 # 3. Автоматически найти и перепаковать все немонолитные файлы в media:
-.venv/bin/python remux_to_monolithic.py media
+.venv/bin/python scripts/remux_to_monolithic.py media
 ```
 
 ## Предварительные требования к системе рекомендаций

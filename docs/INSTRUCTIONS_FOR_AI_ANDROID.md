@@ -42,13 +42,18 @@ gemini-project-2/
 │   ├── video/                # Видеофайлы (<PNR>.mp4)
 │   ├── posters/              # Вертикальные постеры (~2:3)
 │   └── banners/              # Горизонтальные баннеры (16:9 и 1.2:1)
+├── db/
+│   ├── schema.sql            # Схема базы данных
+│   ├── migrate_schema.py     # Скрипт безопасной миграции базы данных
+│   └── migrate_duration_sec.py
+├── scripts/
+│   ├── start_servers.sh      # Запуск Nginx + FastAPI
+│   ├── stop_servers.sh       # Остановка процессов
+│   ├── restart_servers.sh    # Перезапуск процессов
+│   └── remux_to_monolithic.py
 ├── manage_db.py              # CLI-утилита интерактивного добавления контента
-├── migrate_schema.py         # Скрипт безопасной миграции базы данных
 ├── run_server.py             # Скрипт быстрого запуска FastAPI сервера
 ├── server.sh                 # Скрипт управления (start, stop, restart, status)
-├── start_servers.sh          # Запуск Nginx + FastAPI
-├── stop_servers.sh           # Остановка процессов
-├── restart_servers.sh        # Перезапуск процессов
 ├── requirements.txt          # Зависимости Python
 └── tests/                    # Набор тестов pytest (17 тестов)
 ```
@@ -79,7 +84,7 @@ pip install -r requirements.txt
 ### Шаг 3.3. Проверка и миграция базы данных
 База данных уже преднастроена в `data/cinema.db`. Чтобы убедиться в корректности схемы колонок:
 ```bash
-python migrate_schema.py
+python db/migrate_schema.py
 ```
 Скрипт автоматически создаст бэкап, проверит колонки `banner`, `mobile_poster`, `is_new_and_popular`, нормализует длительность (`2 ч 29 мин`) и качество (`1080p Full HD`, `720p HD`, `480p`).
 
@@ -409,7 +414,7 @@ python manage_db.py
    - *Решение:* Добавьте `android:usesCleartextTraffic="true"` в `<application>` в `AndroidManifest.xml`.
 
 3. **Порт 8000 уже занят другим процессом:**
-   - *Решение:* Запустите `./stop_servers.sh` или выполните: `fuser -k 8000/tcp` (Linux) / `lsof -ti :8000 | xargs kill -9` (macOS).
+   - *Решение:* Запустите `./server.sh stop` или выполните: `fuser -k 8000/tcp` (Linux) / `lsof -ti :8000 | xargs kill -9` (macOS).
 
 4. **Видеофайл долго стартует в плеере:**
    - *Решение:* Вспомогательный atom `moov` находится в конце файла. Запустите `qt-faststart` или `ffmpeg -i input.mp4 -movflags +faststart output.mp4` для размещения заголовков в начале файла.
