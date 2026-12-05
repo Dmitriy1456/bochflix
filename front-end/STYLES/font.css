@@ -3,8 +3,18 @@
     font-weight: 400;
     font-style: normal;
     src: local("Namu"),
-            url(../FONTS/Namu/NANU-Pro.woff2) format('woff2'),
-            url(../FONTS/Namu/NANU-Pro.woff) format('woff'),
-            url(../FONTS/Namu/NANU-Pro.eot) format('eot');
-    font-display: fallback;
+            url(../FONTS/NAMU-Pro.woff2) format('woff2'),
+            url(../FONTS/NAMU-Pro.woff) format('woff');
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Impact";
+    font-weight: 400;
+    font-style: normal;
+    src: local("Impact"),
+            url(../FONTS/Impact.woff2) format('woff2'),
+            url(../FONTS/Impact.woff) format('woff'),
+            url(../FONTS/Impact.eot) format('embedded-opentype');
+    font-display: swap;
 }

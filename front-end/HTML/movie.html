@@ -8,9 +8,9 @@
     <link rel="shortcut icon" href="../IMAGES/my_first.ico" type="image/x-icon">
     <link rel="stylesheet" href="../STYLES/reset.css">
     <link rel="stylesheet" href="../STYLES/font.css">
-    <link rel="stylesheet" href="../STYLES/movie.css">
-    <link rel="stylesheet" href="../STYLES/auth-modal.css">
-    <link rel="stylesheet" href="../STYLES/profile-modal.css">
+    <link rel="stylesheet" href="../STYLES/movie.css?v=2">
+    <link rel="stylesheet" href="../STYLES/auth-modal.css?v=2">
+    <link rel="stylesheet" href="../STYLES/profile-modal.css?v=2">
     <link rel="stylesheet" href="../STYLES/cookie-banner.css">
     <title>Плеер — BOCHFLIX</title>
 </head>
@@ -157,8 +157,13 @@
                     <div class="player-subtitle-badge" id="player-subtitle-badge" style="display: none;"></div>
                 </div>
 
-                <!-- Правый край: скорость и кнопка «Громкость» (жёстко зафиксирована справа) -->
+                <!-- Правый край: «Смотреть позже», скорость и кнопка «Громкость» (жёстко зафиксирована справа) -->
                 <div class="player-top-right">
+                    <button type="button" class="glass-btn glass-btn--watch-later" id="btn-watch-later"
+                        title="Смотреть позже" aria-label="Смотреть позже" aria-pressed="false">
+                        <img src="../IMAGES/icons/watch-later_line.svg" alt="" class="btn-icon" id="wl-icon-img">
+                    </button>
+
                     <div class="speed-control" id="speed-control">
                         <button type="button" class="glass-btn glass-btn--speed" id="btn-speed"
                             title="Скорость воспроизведения" aria-label="Скорость воспроизведения"
@@ -397,10 +402,12 @@
     <div class="player-toast glass-surface" id="player-toast" role="status" aria-live="polite"></div>
 
     <script src="../JS/auth-client.js"></script>
-    <script src="../JS/auth-modal.js"></script>
-    <script src="../JS/profile-modal.js"></script>
+    <script src="../JS/user-data.js"></script>
+    <script src="../JS/auth-modal.js?v=2"></script>
+    <script src="../JS/profile-modal.js?v=2"></script>
     <script src="../JS/cookie-banner.js"></script>
-    <script src="../JS/movie.js"></script>
+    <script src="../JS/progress-tracker.js?v=2"></script>
+    <script src="../JS/movie.js?v=2"></script>
 </body>
 
 </html>

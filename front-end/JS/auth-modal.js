@@ -20,7 +20,7 @@
     'use strict';
 
     const MODAL_TEMPLATE = `
-        <div class="auth-modal" id="authModal" role="dialog" aria-modal="true" aria-label="Авторизация Kino ID" aria-hidden="true" hidden>
+        <div class="auth-modal" id="authModal" role="dialog" aria-modal="true" aria-label="Авторизация BOCHFLIX ID" aria-hidden="true" hidden>
             <div class="auth-modal__backdrop" data-auth-close></div>
             <div class="profile" data-mode="register" tabindex="-1">
                 <div class="profile__header">
@@ -28,8 +28,9 @@
                 </div>
 
                 <div class="profile__title">
-                    <img src="../IMAGES/logos/kino-logo.png" alt="KINO" class="profile__title--img">
-                    <div class="profile__title--text">ID</div>
+                    <div class="profile__title--logo">
+                        <img src="../IMAGES/logos/bochflix-id_icon.png" alt="BOCHFLIX ID" class="profile__title--img">
+                    </div>
                 </div>
 
                 <form class="profile__main" id="authForm" novalidate>

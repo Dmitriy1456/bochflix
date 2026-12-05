@@ -280,10 +280,24 @@
     }
 
     .main__standart-card--item:hover {
-        transform: none;
-        margin: 0;
-        box-shadow: none;
-        animation: none;
+        transform: none !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        animation: none !important;
+        z-index: 1 !important;
+    }
+
+    .main__card-btn--fav,
+    .main__card-btn--watch-later,
+    .main__card-btn--watch,
+    .main__standart-card--item:hover .main__card-btn--fav,
+    .main__standart-card--item:hover .main__card-btn--watch-later,
+    .main__standart-card--item:hover .main__card-btn--watch {
+        display: none !important;
+        opacity: 0 !important;
+        visibility: hidden !important;
+        pointer-events: none !important;
+        transition: none !important;
     }
 }
 

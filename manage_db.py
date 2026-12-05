@@ -13,6 +13,7 @@ CLI-утилита для интерактивного наполнения и �
 import sys
 import shutil
 import argparse
+import subprocess
 from pathlib import Path
 from typing import Optional, List, Tuple
 
@@ -124,6 +125,62 @@ def prompt_non_empty(prompt_text: str, default: Optional[str] = None) -> str:
             sys.exit(0)
 
 
+IMAGE_MEDIA_SUBDIRS = {"logos", "posters", "banners"}
+CONVERTIBLE_IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".tiff", ".tif", ".bmp"}
+TO_WEBP_SCRIPT_CANDIDATES = (
+    Path.home() / "to_webp.sh",
+    BASE_DIR / "scripts" / "to_webp.sh",
+)
+
+
+def _find_to_webp_script() -> Optional[Path]:
+    for candidate in TO_WEBP_SCRIPT_CANDIDATES:
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def optimize_image_to_webp(source_file: Path, dest_webp: Path, media_type: str = "auto") -> bool:
+    """
+    Конвертирует и оптимизирует изображение в WebP через to_webp.sh:
+    - logo<=500px (q=82), poster<=480px (q=80);
+    - mobile и desktop баннеры сохраняются в исходном разрешении и максимальном качестве (q=100).
+    Возвращает True при успешной конвертации, False если файл не является валидным изображением
+    или утилита недоступна (в этом случае process_media_file выполнит обычное копирование).
+    """
+    script_path = _find_to_webp_script()
+    preset = media_type if media_type in ("logo", "poster", "mobile", "desktop") else "auto"
+
+    if script_path is not None:
+        cmd = ["bash", str(script_path), "--type", preset, "-o", str(dest_webp), str(source_file)]
+    else:
+        cwebp_bin = shutil.which("cwebp") or ("/opt/homebrew/bin/cwebp" if Path("/opt/homebrew/bin/cwebp").is_file() else None)
+        if not cwebp_bin:
+            return False
+        presets = {
+            "logo": (82, 500, 90),
+            "poster": (80, 480, None),
+            "mobile": (100, 0, None),
+            "desktop": (100, 0, None),
+        }
+        quality, max_w, alpha_q = presets.get(preset, (80, 0, None))
+        cmd = [cwebp_bin, "-quiet", "-q", str(quality), "-m", "6", "-mt"]
+        if alpha_q is not None:
+            cmd.extend(["-alpha_q", str(alpha_q)])
+        if max_w > 0:
+            cmd.extend(["-resize", str(max_w), "0", "-resize_mode", "down_only"])
+        cmd.extend([str(source_file), "-o", str(dest_webp)])
+
+    try:
+        res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60, check=False)
+        if res.returncode == 0 and dest_webp.is_file() and dest_webp.stat().st_size > 0:
+            return True
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+    return False
+
+
 def process_media_file(
     user_input: Optional[str],
     media_subdir: str,
@@ -136,12 +193,14 @@ def process_media_file(
     1. Если ввод пустой/None -> возвращает None.
     2. Очищает от кавычек и экранированных пробелов (drag-and-drop из Finder).
     3. Если передан существующий локальный файл на диске:
-       - Копирует его в целевую папку media/{media_subdir}/ строго по паттерну:
-         * logo:     media/logos/<PNR>_logo.<ext>
+       - Для изображений (logos, posters, banners) автоматически прогоняет через to_webp.sh
+         (конвертация в .webp с качеством ~80% и ограничением ширины под роль).
+       - Копирует/сохраняет его в целевую папку media/{media_subdir}/ строго по паттерну:
+         * logo:     media/logos/<PNR>_logo.webp
          * trailer:  media/trailers/<PNR>_trailer.<ext>
-         * poster:   media/posters/<PNR>_poster.<ext>
-         * desktop:  media/banners/<PNR>_desktop.<ext>
-         * mobile:   media/banners/<PNR>_mobile.<ext>
+         * poster:   media/posters/<PNR>_poster.webp
+         * desktop:  media/banners/<PNR>_desktop.webp
+         * mobile:   media/banners/<PNR>_mobile.webp
        - Возвращает относительный веб-путь от корня веб-сервера:
          /media/{media_subdir}/<PNR>_<suffix>.<ext>
     4. Если передан внешний абсолютный URL (http://, https://, data:) -> возвращает как есть.
@@ -162,9 +221,22 @@ def process_media_file(
     expanded = Path(clean_path).expanduser().resolve()
     if expanded.is_file():
         ext = expanded.suffix.lower() or default_ext
-        dest_filename = f"{pnr}_{suffix}{ext}" if suffix else f"{pnr}{ext}"
         dest_dir = BASE_DIR / "media" / media_subdir
         dest_dir.mkdir(parents=True, exist_ok=True)
+
+        # Автоматическая конвертация и оптимизация растровых изображений в WebP через to_webp.sh
+        if media_subdir in IMAGE_MEDIA_SUBDIRS and ext in CONVERTIBLE_IMAGE_EXTS:
+            webp_filename = f"{pnr}_{suffix}.webp" if suffix else f"{pnr}.webp"
+            dest_webp = (dest_dir / webp_filename).resolve()
+            if optimize_image_to_webp(expanded, dest_webp, media_type=suffix):
+                size_kb = dest_webp.stat().st_size / 1024
+                print(
+                    f"  [+] Оптимизировано в WebP (media/{media_subdir}/): "
+                    f"\033[1;32m{webp_filename}\033[0m ({size_kb:.1f} КБ)"
+                )
+                return f"/media/{media_subdir}/{webp_filename}"
+
+        dest_filename = f"{pnr}_{suffix}{ext}" if suffix else f"{pnr}{ext}"
         dest_file = (dest_dir / dest_filename).resolve()
 
         if expanded != dest_file:

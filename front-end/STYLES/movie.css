@@ -199,6 +199,7 @@ body.player-body div {
 /* Полностью прозрачные управляющие иконки с мягкой внешней тенью (1.7rem) */
 .glass-btn--back,
 .glass-btn--fav,
+.glass-btn--watch-later,
 .glass-btn--ambient,
 .glass-btn--speed,
 .glass-btn--volume,
@@ -220,6 +221,7 @@ body.player-body div {
 @media (hover: hover) {
     .glass-btn--back:hover,
     .glass-btn--fav:hover,
+    .glass-btn--watch-later:hover,
     .glass-btn--ambient:hover,
     .glass-btn--speed:hover,
     .glass-btn--volume:hover,
@@ -236,6 +238,7 @@ body.player-body div {
 
 .glass-btn--back:active,
 .glass-btn--fav:active,
+.glass-btn--watch-later:active,
 .glass-btn--ambient:active,
 .glass-btn--speed:active,
 .glass-btn--volume:active,
@@ -248,6 +251,7 @@ body.player-body div {
 }
 
 .glass-btn--fav.is-favorite,
+.glass-btn--watch-later.is-watch-later,
 .glass-btn--ambient.is-active,
 .glass-btn--speed.is-open,
 .glass-btn--speed.is-custom-speed,
@@ -960,7 +964,7 @@ body.is-hud-hidden .player-stage {
     text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95), 0 0 22px rgba(0, 0, 0, 0.85);
 }
 
-/* Правый край: Скорость + жёстко зафиксированная справа Громкость */
+/* Правый край: «Смотреть позже» + Скорость + жёстко зафиксированная справа Громкость */
 .player-top-right {
     display: flex;
     align-items: center;
@@ -1526,6 +1530,7 @@ body:not(.is-paused) .center-pause-icon {
 }
 
 .glass-btn--fav,
+.glass-btn--watch-later,
 .glass-btn--ambient,
 .glass-btn--fullscreen {
     width: var(--btn-size);
@@ -1750,6 +1755,45 @@ body.is-fullscreen .icon-fs-exit {
 
 .next-episode-banner.is-visible {
     display: flex;
+}
+
+.player-resume-prompt {
+    position: fixed;
+    left: var(--hud-pad-x);
+    bottom: 102px;
+    padding: 8px 10px 8px 14px;
+    border-radius: 14px;
+    display: none;
+    align-items: center;
+    gap: 10px;
+    z-index: 41;
+}
+
+.player-resume-prompt.is-visible {
+    display: flex;
+}
+
+.player-resume-prompt__btn {
+    background: #ffffff;
+    color: #000000;
+    border: none;
+    border-radius: 10px;
+    padding: 8px 14px;
+    font-family: inherit;
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.player-resume-prompt__close {
+    background: transparent;
+    border: none;
+    color: rgba(255, 255, 255, 0.78);
+    font-size: 1.25rem;
+    line-height: 1;
+    cursor: pointer;
+    padding: 4px 6px;
 }
 
 .next-episode-info {
@@ -1980,6 +2024,7 @@ body.is-fullscreen .icon-fs-exit {
 
     .glass-btn--back,
     .glass-btn--fav,
+    .glass-btn--watch-later,
     .glass-btn--ambient,
     .glass-btn--volume,
     .glass-btn--pip,
@@ -2200,6 +2245,12 @@ body.is-fullscreen .icon-fs-exit {
         gap: 10px;
     }
 
+    .player-resume-prompt {
+        left: 12px;
+        bottom: calc(132px + env(safe-area-inset-bottom, 0px));
+        max-width: calc(100vw - 24px);
+    }
+
     .next-episode-info {
         min-width: 0;
     }
@@ -2319,6 +2370,7 @@ body.is-fullscreen .icon-fs-exit {
 
 @media (max-width: 375px) {
     .glass-btn--fav,
+    .glass-btn--watch-later,
     .glass-btn--ambient,
     .glass-btn--fullscreen {
         width: 30px;

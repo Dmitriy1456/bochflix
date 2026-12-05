@@ -30,8 +30,10 @@
     let spacing = DESKTOP_SPACING;
     let rafId = null;
     let startTs = 0;
+    let lastDrawTs = 0;
     let resizeRaf = null;
     let reducedMotion = false;
+    const MOBILE_FRAME_INTERVAL_MS = 42; // ~24 FPS на мобильных для снижения нагрузки на CPU во время загрузки/скролла
 
     function isInsideIframe() {
         try {
@@ -45,7 +47,7 @@
         if (!canvas || !ctx) return;
         width = Math.max(1, global.innerWidth || document.documentElement.clientWidth || 1);
         height = Math.max(1, global.innerHeight || document.documentElement.clientHeight || 1);
-        dpr = Math.min(global.devicePixelRatio || 1, 2);
+        dpr = Math.min(global.devicePixelRatio || 1, width <= 767 ? 1.5 : 2);
         spacing = width <= 767 ? MOBILE_SPACING : DESKTOP_SPACING;
 
         canvas.width = Math.round(width * dpr);
@@ -90,6 +92,11 @@
             return;
         }
         if (!startTs) startTs = now;
+        if (width <= 767 && lastDrawTs && (now - lastDrawTs) < MOBILE_FRAME_INTERVAL_MS) {
+            rafId = global.requestAnimationFrame(tick);
+            return;
+        }
+        lastDrawTs = now;
         const elapsedSec = (now - startTs) / 1000;
         drawFrame(elapsedSec);
         rafId = global.requestAnimationFrame(tick);

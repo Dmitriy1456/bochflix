@@ -125,9 +125,18 @@
         gap: 10px;
     }
 
+    .main__top--mobile-primary {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+    }
+
     .main__top--mobile-play {
         cursor: pointer;
-        width: 100%;
+        flex: 1;
+        min-width: 0;
         height: 40px;
         display: flex;
         flex-direction: row;
@@ -140,6 +149,23 @@
         color: black;
         font-size: 1.2rem;
         font-weight: 900;
+    }
+
+    .main__top--mobile-watch-later {
+        cursor: pointer;
+        width: 40px;
+        min-width: 40px;
+        height: 40px;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 10px;
+        color: #c1c1c1;
+        background-color: rgba(28, 27, 27, 0.85);
+        backdrop-filter: blur(6px);
+        -webkit-backdrop-filter: blur(6px);
+        border: 1px solid rgba(255, 255, 255, 0.15);
     }
 
     .main__top--mobile-trailer,
@@ -262,6 +288,8 @@
     }
 
     .main__episode-preview {
+        aspect-ratio: 16 / 9;
+        height: auto;
         border-radius: 12px;
     }
 
@@ -321,9 +349,18 @@
         gap: 10px;
     }
 
+    .main__top--mobile-primary {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+    }
+
     .main__top--mobile-play {
         cursor: pointer;
-        width: 100%;
+        flex: 1;
+        min-width: 0;
         height: 40px;
         display: flex;
         flex-direction: row;
@@ -336,6 +373,23 @@
         color: black;
         font-size: 1.2rem;
         font-weight: 900;
+    }
+
+    .main__top--mobile-watch-later {
+        cursor: pointer;
+        width: 40px;
+        min-width: 40px;
+        height: 40px;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 10px;
+        color: #c1c1c1;
+        background-color: rgba(28, 27, 27, 0.85);
+        backdrop-filter: blur(6px);
+        -webkit-backdrop-filter: blur(6px);
+        border: 1px solid rgba(255, 255, 255, 0.15);
     }
 
     .main__top--mobile-trailer,
@@ -418,6 +472,11 @@
     .main__episode-card {
         flex: 0 0 250px;
         width: 250px;
+    }
+
+    .main__episode-preview {
+        aspect-ratio: 16 / 9;
+        height: auto;
     }
 }
 

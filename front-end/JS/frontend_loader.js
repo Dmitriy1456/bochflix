@@ -49,7 +49,7 @@ const API_CONFIG = {
     MOVIES_ENDPOINT: '/api/movies',
     POPULAR_ENDPOINT: '/api/movies?is_popular=true&limit=10',
     REQUEST_TIMEOUT: 10000,
-    CATEGORIES_BATCH_SIZE: 10,
+    CATEGORIES_BATCH_SIZE: 5,
     DEFAULT_CATEGORY_ICON: '../IMAGES/icons/bochflix_mini_icon.svg',
     DEFAULT_POSTER: '../IMAGES/error_items/error_items-img/bochflix-test-img-2.jpg',
     DEFAULT_BANNER: '../IMAGES/error_items/error_items-img/bochflix-test-img.png',
@@ -189,7 +189,7 @@ function enableTrackDrag(track) {
 
     track.addEventListener('mousedown', (e) => {
         if (e.button !== 0) return;
-        if (e.target.closest('.main__card-btn--fav, .main__card-btn--watch')) return;
+        if (e.target.closest('.main__card-btn--fav, .main__card-btn--watch-later, .main__card-btn--watch')) return;
         isDown = true;
         track.classList.add('active');
         startX = e.pageX - track.offsetLeft;
@@ -360,13 +360,25 @@ function getRatingToneClass(rating) {
     return 'rating--low';
 }
 
-function createSliderElement(banner) {
+function createSliderElement(banner, index = 0, totalCount = 1) {
     const desktopUrl = resolveUrl(banner.banner_desktop_url || banner.banner);
     const mobileUrl = resolveUrl(banner.banner_mobile_url || banner.mobile_poster || desktopUrl);
     // Переход в видеоплеер movie.html (адаптирован под фильмы и сериалы)
     const movieUrl = buildPlayerUrl(banner);
     const infoUrl = `information.html?id=${encodeURIComponent(banner.id || banner.pnr)}`;
     const videoUrl = banner.trailer ? resolveUrl(banner.trailer) : '';
+
+    // Адаптивная стратегия загрузки баннеров:
+    // - мобильный (<= 767px): на экране виден 1 слайд -> eager + high priority только для первого;
+    // - десктоп (> 767px): на экране видны сразу 3 слайда (левый клон последнего, первый в центре, второй справа) ->
+    //   eager сразу для всех трёх видимых, остальные подгружаются заранее в script.js при движении слайдера.
+    const isMobileViewport = typeof window !== 'undefined'
+        && typeof window.matchMedia === 'function'
+        && window.matchMedia('(max-width: 767px)').matches;
+    const isInitiallyVisible = index === 0
+        || (!isMobileViewport && (index === 1 || (totalCount > 2 && index === totalCount - 1)));
+    const imgLoadingAttr = isInitiallyVisible ? 'eager' : 'lazy';
+    const fetchPriorityAttr = index === 0 ? ' fetchpriority="high"' : '';
     
     // Строгая проверка логотипа из БД: если есть - выводим картинку, если нет - аккуратное текстовое название
     const hasLogo = banner.logo_url && typeof banner.logo_url === 'string' && banner.logo_url.trim() !== '' && banner.logo_url !== 'null';
@@ -391,7 +403,7 @@ function createSliderElement(banner) {
     const genresHtml = genres.map(g => `<div class="poster-genre__item">${escapeHtml(g)}</div>`).join('');
 
     const logoHtml = logoUrl
-        ? `<img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(banner.title)}" class="main__item-poster-logo" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='block';"><div class="main__item-poster-logo main__item-poster-logo--text" style="display: none;">${escapeHtml(banner.title)}</div>`
+        ? `<img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(banner.title)}" class="main__item-poster-logo" loading="${imgLoadingAttr}" decoding="async"${fetchPriorityAttr} onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='block';"><div class="main__item-poster-logo main__item-poster-logo--text" style="display: none;">${escapeHtml(banner.title)}</div>`
         : `<div class="main__item-poster-logo main__item-poster-logo--text">${escapeHtml(banner.title)}</div>`;
 
     const card = document.createElement('div');
@@ -412,7 +424,8 @@ function createSliderElement(banner) {
             <img class="main__item-poster-bg bochflix-slider-img" 
                  src="${escapeHtml(desktopUrl)}" 
                  alt="${escapeHtml(banner.title)}" 
-                 loading="eager"
+                 loading="${imgLoadingAttr}"
+                 decoding="async"${fetchPriorityAttr}
                  onerror="this.onerror=null; this.src='${API_CONFIG.DEFAULT_BANNER}';">
         </picture>
         <div class="main__item-poster-overlay"></div>
@@ -430,13 +443,13 @@ function createSliderElement(banner) {
             <div class="main__item-poster-buttons">
                 <button class="poster-button__action" type="button" id="btn-act" data-movie-url="${escapeHtml(movieUrl)}" title="Смотреть фильм">
                     <div class="poster-button__icon">
-                        <img src="../IMAGES/icons/play_icon.svg" alt="Смотреть" id="poster-button-icon">
+                        <img src="../IMAGES/icons/play_icon.svg" alt="Смотреть" id="poster-button-icon" loading="lazy">
                     </div>
                     <div class="poster-button__text">Смотреть</div>
                 </button>
                 <button class="poster-button__info" type="button" id="btn-info" data-info-url="${escapeHtml(infoUrl)}" title="Информация о фильме">
                     <div class="poster-button__icon">
-                        <img src="../IMAGES/icons/info_icon.svg" alt="Подробнее" id="poster-button-icon">
+                        <img src="../IMAGES/icons/info_icon.svg" alt="Подробнее" id="poster-button-icon" loading="lazy">
                     </div>
                     <div class="poster-button__text">Подробнее</div>
                 </button>
@@ -466,7 +479,7 @@ async function loadAndRenderBanners() {
         const banners = await apiFetch(API_CONFIG.BANNERS_ENDPOINT);
         if (!Array.isArray(banners) || banners.length === 0) return;
 
-        const newElements = banners.map(createSliderElement);
+        const newElements = banners.map((banner, idx) => createSliderElement(banner, idx, banners.length));
         sliderTrack.replaceChildren(...newElements);
         window.dispatchEvent(new Event('resize'));
         console.log(`[Bochflix Loader] Отрисовано баннеров в слайдере: ${newElements.length}`);
@@ -570,48 +583,39 @@ async function loadAndRenderCatalogTiles() {
 }
 
 // ==============================================================================
-// 5. КАРТОЧКИ ФИЛЬМОВ ДЛЯ ГОРИЗОНТАЛЬНЫХ ТРЕКОВ И ИЗБРАННОЕ
+// 5. КАРТОЧКИ ФИЛЬМОВ ДЛЯ ГОРИЗОНТАЛЬНЫХ ТРЕКОВ И ИЗБРАННОЕ (СЕРВЕР)
 // ==============================================================================
 
-const FAVORITES_STORAGE_KEY = 'bochflix_favorites';
+function isMovieInFavorites(movieId) {
+    if (!movieId || !window.BochflixUserData) return false;
+    return window.BochflixUserData.isFavorite(movieId);
+}
 
-function getStoredFavorites() {
-    try {
-        return JSON.parse(localStorage.getItem(FAVORITES_STORAGE_KEY) || '[]');
-    } catch (_) {
-        return [];
+function isMovieInWatchLater(movieId) {
+    if (!movieId || !window.BochflixUserData) return false;
+    return window.BochflixUserData.isWatchLater(movieId);
+}
+
+function toggleCardFavorite(movieId, buttonEl) {
+    if (!movieId) return;
+    if (window.BochflixUserData && typeof window.BochflixUserData.toggleFavorite === 'function') {
+        window.BochflixUserData.toggleFavorite(movieId, buttonEl);
+        return;
+    }
+    if (window.BochflixAuth && typeof window.BochflixAuth.requireAuth === 'function') {
+        window.BochflixAuth.requireAuth(null, { mode: 'login' });
     }
 }
 
-function setStoredFavorites(arr) {
-    try {
-        localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(arr));
-    } catch (_) {}
-}
-
-function isMovieInFavorites(pnr) {
-    if (!pnr) return false;
-    return getStoredFavorites().includes(pnr);
-}
-
-function toggleCardFavorite(pnr, buttonEl) {
-    if (!pnr) return;
-    const favs = getStoredFavorites();
-    const idx = favs.indexOf(pnr);
-    let isNowFav = false;
-    if (idx >= 0) {
-        favs.splice(idx, 1);
-        isNowFav = false;
-    } else {
-        favs.push(pnr);
-        isNowFav = true;
+function toggleCardWatchLater(movieId, buttonEl) {
+    if (!movieId) return;
+    if (window.BochflixUserData && typeof window.BochflixUserData.toggleWatchLater === 'function') {
+        window.BochflixUserData.toggleWatchLater(movieId, buttonEl);
+        return;
     }
-    setStoredFavorites(favs);
-
-    // Синхронизируем состояние всех кнопок для данного фильма на странице
-    document.querySelectorAll(`.bochflix-card-item[data-pnr="${pnr}"] .main__card-btn--fav`).forEach((btn) => {
-        btn.classList.toggle('is-favorite', isNowFav);
-    });
+    if (window.BochflixAuth && typeof window.BochflixAuth.requireAuth === 'function') {
+        window.BochflixAuth.requireAuth(null, { mode: 'login' });
+    }
 }
 
 function createMovieCardElement(movie, parentTrack) {
@@ -640,7 +644,16 @@ function createMovieCardElement(movie, parentTrack) {
         if (favBtn) {
             e.preventDefault();
             e.stopPropagation();
-            toggleCardFavorite(movie.pnr, favBtn);
+            toggleCardFavorite(movie.id, favBtn);
+            return;
+        }
+
+        // Если нажата кнопка «Смотреть позже»
+        const wlBtn = e.target.closest('.main__card-btn--watch-later, [data-action="watch-later"]');
+        if (wlBtn) {
+            e.preventDefault();
+            e.stopPropagation();
+            toggleCardWatchLater(movie.id, wlBtn);
             return;
         }
 
@@ -649,17 +662,27 @@ function createMovieCardElement(movie, parentTrack) {
         if (watchBtn) {
             e.preventDefault();
             e.stopPropagation();
-            window.location.href = videoUrl;
+            if (window.BochflixNav && typeof window.BochflixNav.go === 'function') {
+                window.BochflixNav.go(videoUrl);
+            } else {
+                window.location.href = videoUrl;
+            }
             return;
         }
 
         // Обычный клик по карточке — переход на страницу информации о фильме
         e.preventDefault();
-        window.location.href = infoUrl;
+        if (window.BochflixNav && typeof window.BochflixNav.go === 'function') {
+            window.BochflixNav.go(infoUrl);
+        } else {
+            window.location.href = infoUrl;
+        }
     });
 
-    const isFav = isMovieInFavorites(movie.pnr);
+    const isFav = isMovieInFavorites(movie.id);
     const favActiveClass = isFav ? ' is-favorite' : '';
+    const isWl = isMovieInWatchLater(movie.id);
+    const wlActiveClass = isWl ? ' is-watch-later' : '';
 
     link.innerHTML = `
         <img class="bochflix-card-poster" 
@@ -667,8 +690,11 @@ function createMovieCardElement(movie, parentTrack) {
              alt="${escapeHtml(movie.title)}" 
              loading="lazy"
              onerror="this.onerror=null; this.src='${API_CONFIG.DEFAULT_POSTER}';">
+        <button class="main__card-btn--watch-later${wlActiveClass}" type="button" aria-label="Смотреть позже" data-action="watch-later" title="Смотреть позже">
+            <img src="${isWl ? '../IMAGES/icons/watch-later.svg' : '../IMAGES/icons/watch-later_line.svg'}" alt="" class="main__card-btn--wl-icon">
+        </button>
         <button class="main__card-btn--fav${favActiveClass}" type="button" aria-label="Добавить в избранное" data-action="favorite" title="Добавить в избранное">
-            <img src="../IMAGES/icons/favorites_line.svg" alt="" class="main__card-btn--fav-icon">
+            <img src="${isFav ? '../IMAGES/icons/favorites.svg' : '../IMAGES/icons/favorites_line.svg'}" alt="" class="main__card-btn--fav-icon">
         </button>
         <button class="main__card-btn--watch" type="button" data-action="watch">Смотреть</button>
     `;
@@ -679,7 +705,16 @@ function createMovieCardElement(movie, parentTrack) {
         favButton.addEventListener('click', (e) => {
             e.preventDefault();
             e.stopPropagation();
-            toggleCardFavorite(movie.pnr, favButton);
+            toggleCardFavorite(movie.id, favButton);
+        });
+    }
+
+    const wlButton = link.querySelector('.main__card-btn--watch-later');
+    if (wlButton) {
+        wlButton.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            toggleCardWatchLater(movie.id, wlButton);
         });
     }
 

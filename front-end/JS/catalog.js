@@ -14,7 +14,7 @@
  *    - Поддержка истории браузера (popstate, pushState) и кнопки «Назад».
  *    - Переход между режимами без лишней перезагрузки страницы.
  * 4. Интерактивные возможности:
- *    - Добавление фильмов в избранное (синхронизация с localStorage).
+ *    - Добавление фильмов в избранное и «Смотреть позже» (серверная синхронизация).
  *    - Мгновенный переход к просмотру видео или подробной странице фильма.
  *    - Spotlight-подсветка карточек категорий, следующая за курсором мыши.
  *    - Плавное скрытие шапки при вертикальном скролле.
@@ -32,7 +32,6 @@
         DEFAULT_CATALOG_ICON: '../IMAGES/icons/catalog_line.svg',
         POPULAR_GENRE_ICON: '../IMAGES/icons/popular_line.svg',
         DEFAULT_POSTER: '../IMAGES/error_items/error_items-img/bochflix-test-img-2.jpg',
-        FAVORITES_STORAGE_KEY: 'bochflix_favorites',
     };
 
     function getApiBaseUrl() {
@@ -93,49 +92,39 @@
     }
 
     // ==========================================================================
-    // 2. ИЗБРАННОЕ (LOCALSTORAGE)
+    // 2. ИЗБРАННОЕ И «СМОТРЕТЬ ПОЗЖЕ» (СЕРВЕРНАЯ СИНХРОНИЗАЦИЯ)
     // ==========================================================================
 
-    function getFavorites() {
-        try {
-            return JSON.parse(localStorage.getItem(CONFIG.FAVORITES_STORAGE_KEY) || '[]');
-        } catch (_) {
-            return [];
+    function isMovieInFavorites(movieId) {
+        if (!movieId || !window.BochflixUserData) return false;
+        return window.BochflixUserData.isFavorite(movieId);
+    }
+
+    function isMovieInWatchLater(movieId) {
+        if (!movieId || !window.BochflixUserData) return false;
+        return window.BochflixUserData.isWatchLater(movieId);
+    }
+
+    function toggleFavorite(movieId, buttonEl) {
+        if (!movieId) return;
+        if (window.BochflixUserData && typeof window.BochflixUserData.toggleFavorite === 'function') {
+            window.BochflixUserData.toggleFavorite(movieId, buttonEl);
+            return;
+        }
+        if (window.BochflixAuth && typeof window.BochflixAuth.requireAuth === 'function') {
+            window.BochflixAuth.requireAuth(null, { mode: 'login' });
         }
     }
 
-    function setFavorites(arr) {
-        try {
-            localStorage.setItem(CONFIG.FAVORITES_STORAGE_KEY, JSON.stringify(arr));
-        } catch (_) {}
-    }
-
-    function isMovieInFavorites(pnr) {
-        if (!pnr) return false;
-        return getFavorites().includes(pnr);
-    }
-
-    function toggleFavorite(pnr, buttonEl) {
-        if (!pnr) return;
-        const favs = getFavorites();
-        const idx = favs.indexOf(pnr);
-        let isNowFav = false;
-        if (idx >= 0) {
-            favs.splice(idx, 1);
-            isNowFav = false;
-        } else {
-            favs.push(pnr);
-            isNowFav = true;
+    function toggleWatchLater(movieId, buttonEl) {
+        if (!movieId) return;
+        if (window.BochflixUserData && typeof window.BochflixUserData.toggleWatchLater === 'function') {
+            window.BochflixUserData.toggleWatchLater(movieId, buttonEl);
+            return;
         }
-        setFavorites(favs);
-
-        if (buttonEl) {
-            buttonEl.classList.toggle('is-favorite', isNowFav);
+        if (window.BochflixAuth && typeof window.BochflixAuth.requireAuth === 'function') {
+            window.BochflixAuth.requireAuth(null, { mode: 'login' });
         }
-        // Синхронизируем все карточки с этим же фильмом на странице
-        document.querySelectorAll(`.bochflix-card-item[data-pnr="${pnr}"] .main__card-btn--fav`).forEach(btn => {
-            btn.classList.toggle('is-favorite', isNowFav);
-        });
     }
 
     // ==========================================================================
@@ -322,8 +311,16 @@
         const genreView = document.getElementById('genre-view');
         const track = document.getElementById('categories-track');
 
-        if (catView) catView.style.display = 'flex';
-        if (genreView) genreView.style.display = 'none';
+        if (catView) {
+            catView.style.display = 'flex';
+            catView.classList.remove('main__view--entering');
+            void catView.offsetWidth;
+            catView.classList.add('main__view--entering');
+        }
+        if (genreView) {
+            genreView.style.display = 'none';
+            genreView.classList.remove('main__view--entering');
+        }
 
         if (track && track.children.length === 0) {
             track.innerHTML = '<div class="main__loader"><div class="main__spinner"></div></div>';
@@ -355,8 +352,10 @@
             : fallbackVideoUrl;
         const infoUrl = `information.html?id=${encodeURIComponent(movie.id || movie.pnr)}`;
 
-        const isFav = isMovieInFavorites(movie.pnr);
+        const isFav = isMovieInFavorites(movie.id);
         const favClass = isFav ? ' is-favorite' : '';
+        const isWl = isMovieInWatchLater(movie.id);
+        const wlClass = isWl ? ' is-watch-later' : '';
 
         // Список категорий/жанров фильма для вывода внутри карточки (1 в 1 как на главной странице)
         const categoryList = Array.isArray(movie.categories) && movie.categories.length > 0
@@ -392,8 +391,11 @@
                  alt="${escapeHtml(movie.title)}" 
                  loading="lazy"
                  onerror="this.onerror=null; this.src='${CONFIG.DEFAULT_POSTER}';">
+            <button class="main__card-btn--watch-later${wlClass}" type="button" aria-label="Смотреть позже" data-action="watch-later" title="Смотреть позже">
+                <img src="${isWl ? '../IMAGES/icons/watch-later.svg' : '../IMAGES/icons/watch-later_line.svg'}" alt="" class="main__card-btn--wl-icon">
+            </button>
             <button class="main__card-btn--fav${favClass}" type="button" aria-label="Добавить в избранное" data-action="favorite" title="Добавить в избранное">
-                <img src="../IMAGES/icons/favorites_line.svg" alt="" class="main__card-btn--fav-icon">
+                <img src="${isFav ? '../IMAGES/icons/favorites.svg' : '../IMAGES/icons/favorites_line.svg'}" alt="" class="main__card-btn--fav-icon">
             </button>
             ${genresHtml}
             <button class="main__card-btn--watch" type="button" data-action="watch">Смотреть</button>
@@ -416,7 +418,15 @@
             if (favBtn) {
                 e.preventDefault();
                 e.stopPropagation();
-                toggleFavorite(movie.pnr, favBtn);
+                toggleFavorite(movie.id, favBtn);
+                return;
+            }
+
+            const wlBtn = e.target.closest('.main__card-btn--watch-later, [data-action="watch-later"]');
+            if (wlBtn) {
+                e.preventDefault();
+                e.stopPropagation();
+                toggleWatchLater(movie.id, wlBtn);
                 return;
             }
 
@@ -424,12 +434,20 @@
             if (watchBtn) {
                 e.preventDefault();
                 e.stopPropagation();
-                window.location.href = videoUrl;
+                if (window.BochflixNav && typeof window.BochflixNav.go === 'function') {
+                    window.BochflixNav.go(videoUrl);
+                } else {
+                    window.location.href = videoUrl;
+                }
                 return;
             }
 
             e.preventDefault();
-            window.location.href = infoUrl;
+            if (window.BochflixNav && typeof window.BochflixNav.go === 'function') {
+                window.BochflixNav.go(infoUrl);
+            } else {
+                window.location.href = infoUrl;
+            }
         });
 
         return card;
@@ -480,8 +498,16 @@
         const genreView = document.getElementById('genre-view');
         const grid = document.getElementById('genre-movies-grid');
 
-        if (catView) catView.style.display = 'none';
-        if (genreView) genreView.style.display = 'flex';
+        if (catView) {
+            catView.style.display = 'none';
+            catView.classList.remove('main__view--entering');
+        }
+        if (genreView) {
+            genreView.style.display = 'flex';
+            genreView.classList.remove('main__view--entering');
+            void genreView.offsetWidth;
+            genreView.classList.add('main__view--entering');
+        }
 
         if (grid) {
             grid.innerHTML = '<div class="main__loader"><div class="main__spinner"></div></div>';
@@ -583,7 +609,11 @@
         homeButtons.forEach(btn => {
             btn.addEventListener('click', (e) => {
                 e.preventDefault();
-                window.location.href = 'index.html';
+                if (window.BochflixNav && typeof window.BochflixNav.go === 'function') {
+                    window.BochflixNav.go('index.html');
+                } else {
+                    window.location.href = 'index.html';
+                }
             });
         });
 

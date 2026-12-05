@@ -26,13 +26,12 @@
     ];
 
     const MODAL_TEMPLATE = `
-        <div class="profile-modal" id="profileModal" role="dialog" aria-modal="true" aria-label="Профиль Kino ID" aria-hidden="true" hidden>
+        <div class="profile-modal" id="profileModal" role="dialog" aria-modal="true" aria-label="Профиль BOCHFLIX ID" aria-hidden="true" hidden>
             <div class="profile-modal__backdrop" data-profile-close></div>
             <div class="profile-card" tabindex="-1">
                 <div class="profile-card__top">
                     <div class="profile-card__brand" aria-hidden="true">
-                        <img src="../IMAGES/logos/kino-logo.png" alt="KINO" class="profile-card__brand-logo">
-                        <span class="profile-card__brand-text">ID</span>
+                        <img src="../IMAGES/logos/bochflix-id_icon.png" alt="BOCHFLIX ID" class="profile-card__brand-logo">
                     </div>
                     <img src="../IMAGES/icons/arrow.svg" alt="Закрыть" class="profile-card__close" id="profileModalClose" role="button" tabindex="0" aria-label="Закрыть окно профиля">
                 </div>
@@ -45,7 +44,7 @@
                         <div class="profile-card__name" id="profileCardName">Пользователь</div>
                         <div class="profile-card__badge">
                             <span class="profile-card__badge-dot" aria-hidden="true"></span>
-                            <span id="profileCardStatus">Kino ID · Активен</span>
+                            <span id="profileCardStatus">BOCHFLIX ID · Активен</span>
                         </div>
                     </div>
                 </div>

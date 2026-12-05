@@ -247,7 +247,7 @@ def get_catalog_categories(
 )
 def get_categories_paginated(
     offset: int = Query(0, ge=0, le=100_000, description="Смещение пагинации категорий"),
-    limit: int = Query(10, ge=1, le=50, description="Количество категорий в порции"),
+    limit: int = Query(5, ge=1, le=50, description="Количество категорий в порции"),
     exclude_popular: bool = Query(True, description="Исключать категорию 'Новое и популярное'"),
     db: Session = Depends(get_db),
 ):

@@ -27,6 +27,7 @@ _all_connections: List[sqlite3.Connection] = []
 _blacklist_lock = threading.Lock()
 _blacklist_cache: OrderedDict[str, float] = OrderedDict()
 _blacklist_by_db: Dict[str, Dict[str, float]] = {}
+_session_version_by_db: Dict[str, Dict[str, int]] = {}
 
 _cleanup_lock = threading.Lock()
 _last_cleanup_by_db: Dict[str, float] = {}
@@ -91,10 +92,11 @@ def _db_cache_key(db_path: Path) -> str:
 
 
 def clear_blacklist_cache() -> None:
-    """Очищает in-memory кэш отозванных JTI."""
+    """Очищает in-memory кэш отозванных JTI и версий сессий."""
     with _blacklist_lock:
         _blacklist_cache.clear()
         _blacklist_by_db.clear()
+        _session_version_by_db.clear()
 
 
 def _parse_exp_ts(expires_at_iso: str) -> float:
@@ -212,6 +214,93 @@ def get_db_connection(db_path: Path) -> Iterator[sqlite3.Connection]:
             pass
 
 
+def _load_session_versions_for_db(settings: AuthSettings) -> Dict[str, int]:
+    with get_db_connection(settings.USERS_DB_PATH) as conn:
+        tbl = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='User_Session_Version'"
+        ).fetchone()
+        if tbl is None:
+            loaded: Dict[str, int] = {}
+        else:
+            rows = conn.execute("SELECT uid, version FROM User_Session_Version").fetchall()
+            loaded = {str(r["uid"]): int(r["version"] or 0) for r in rows}
+    key = _db_cache_key(settings.USERS_DB_PATH)
+    with _blacklist_lock:
+        _session_version_by_db[key] = loaded
+    return loaded
+
+
+def _ensure_session_version_table(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS User_Session_Version (
+            uid     TEXT PRIMARY KEY,
+            version INTEGER NOT NULL DEFAULT 0,
+            FOREIGN KEY (uid) REFERENCES Users(UID) ON DELETE CASCADE
+        );
+        """
+    )
+
+
+def get_cached_user_session_version(settings: AuthSettings, uid: str) -> int:
+    """Возвращает текущую минимальную валидную версию access-токена строго из памяти (0 SQLite I/O)."""
+    key = _db_cache_key(settings.USERS_DB_PATH)
+    with _blacklist_lock:
+        versions = _session_version_by_db.get(key)
+        if versions is not None:
+            return int(versions.get(uid, 0))
+    loaded = _load_session_versions_for_db(settings)
+    with _blacklist_lock:
+        versions = _session_version_by_db.get(key, loaded)
+        return int(versions.get(uid, 0))
+
+
+def get_user_session_version(settings: AuthSettings, uid: str) -> int:
+    """Читает версию сессий пользователя (из кэша/БД) для выпуска нового access-токена."""
+    key = _db_cache_key(settings.USERS_DB_PATH)
+    with _blacklist_lock:
+        versions = _session_version_by_db.get(key)
+        if versions is not None and uid in versions:
+            return int(versions[uid])
+    with get_db_connection(settings.USERS_DB_PATH) as conn:
+        tbl = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='User_Session_Version'"
+        ).fetchone()
+        ver = 0
+        if tbl is not None:
+            row = conn.execute("SELECT version FROM User_Session_Version WHERE uid = ?", (uid,)).fetchone()
+            if row is not None:
+                ver = int(row["version"] or 0)
+    with _blacklist_lock:
+        if key not in _session_version_by_db:
+            _session_version_by_db[key] = {}
+        _session_version_by_db[key][uid] = ver
+    return ver
+
+
+def bump_user_session_version(settings: AuthSettings, uid: str) -> int:
+    """Увеличивает версию сессий пользователя при logout-all — мгновенно отзывает все его access JWT."""
+    with get_db_connection(settings.USERS_DB_PATH) as conn:
+        _ensure_session_version_table(conn)
+        conn.execute(
+            """
+            INSERT INTO User_Session_Version (uid, version)
+            VALUES (?, 1)
+            ON CONFLICT(uid) DO UPDATE SET version = version + 1
+            """,
+            (uid,),
+        )
+        row = conn.execute("SELECT version FROM User_Session_Version WHERE uid = ?", (uid,)).fetchone()
+        new_ver = int(row["version"]) if row is not None else 1
+        conn.commit()
+    key = _db_cache_key(settings.USERS_DB_PATH)
+    with _blacklist_lock:
+        if key not in _session_version_by_db:
+            _session_version_by_db[key] = {}
+        _session_version_by_db[key][uid] = new_ver
+    return new_ver
+
+
 def init_auth_db(settings: AuthSettings) -> None:
     """Идемпотентно создаёт БД, включает WAL-режим, применяет db/schema.sql, чистит и загружает чёрный список JTI в память."""
     settings.USERS_DB_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -220,9 +309,11 @@ def init_auth_db(settings: AuthSettings) -> None:
         conn.execute("PRAGMA journal_mode = WAL;")
         conn.executescript(schema_sql)
         conn.execute("PRAGMA foreign_keys = ON;")
+        _ensure_session_version_table(conn)
         conn.commit()
     cleanup_expired_tokens(settings)
     _load_blacklist_for_db(settings)
+    _load_session_versions_for_db(settings)
 
 
 def cleanup_expired_tokens(settings: AuthSettings) -> None:

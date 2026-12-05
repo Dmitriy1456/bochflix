@@ -869,7 +869,7 @@ body {
     transform: scale(1);
     transition: transform .3s ease, margin .3s ease, box-shadow .3s ease, z-index .3s ease, animCardHover .6s ease;
 
-    background: url(../IMAGES/error_items/error_items-img/bochflix-test-img-2.jpg) no-repeat center center / 100% 100%;
+    background-color: #141416;
 }
 
 /* main__catalog--------------------------- */
@@ -966,6 +966,7 @@ body {
 
 /* Кнопки на карточке фильма: по умолчанию скрыты для всех устройств */
 .main__card-btn--fav,
+.main__card-btn--watch-later,
 .main__card-btn--watch {
     display: none;
 }
@@ -984,8 +985,9 @@ body {
         animation: animCardHover .3s ease .7s forwards;
     }
 
-    /* 1. Кнопка «Добавить в избранное»: правый верхний угол, 10px отступ, 1.7rem на 1.7rem */
-    .main__card-btn--fav {
+    /* 1. Кнопка «Добавить в избранное» и «Смотреть позже»: правый верхний угол */
+    .main__card-btn--fav,
+    .main__card-btn--watch-later {
         display: flex;
         align-items: center;
         justify-content: center;
@@ -1010,7 +1012,12 @@ body {
         transition: opacity 0s, visibility 0s;
     }
 
-    .main__card-btn--fav-icon {
+    .main__card-btn--watch-later {
+        top: 63px;
+    }
+
+    .main__card-btn--fav-icon,
+    .main__card-btn--wl-icon {
         width: 1.4rem;
         height: 1.4rem;
         display: block;
@@ -1050,7 +1057,8 @@ body {
     }
 
     /* Плавное появление строго в момент второго увеличения (через 0.7 сек) */
-    .main__standart-card--item:hover .main__card-btn--fav {
+    .main__standart-card--item:hover .main__card-btn--fav,
+    .main__standart-card--item:hover .main__card-btn--watch-later {
         opacity: 1;
         visibility: visible;
         pointer-events: auto;
@@ -1065,7 +1073,8 @@ body {
     }
 
     /* Микро-взаимодействия при наведении непосредственно на кнопки */
-    .main__card-btn--fav:hover {
+    .main__card-btn--fav:hover,
+    .main__card-btn--watch-later:hover {
         background-color: rgba(45, 45, 45, 0.95);
         border-color: rgba(255, 255, 255, 0.4);
         transform: scale(1.08);
@@ -1078,22 +1087,34 @@ body {
     }
 
     .main__card-btn--fav:active,
+    .main__card-btn--watch-later:active,
     .main__card-btn--watch:active {
         transform: scale(0.96);
     }
 
     /* Состояние добавления в избранное */
     .main__card-btn--fav.is-favorite {
-        border-color: rgba(255, 64, 129, 0.7);
-        background-color: rgba(255, 64, 129, 0.35);
+        border-color: rgba(255, 255, 255, 0.75);
+        background-color: rgba(255, 255, 255, 0.22);
     }
 
     .main__card-btn--fav.is-favorite .main__card-btn--fav-icon {
-        filter: drop-shadow(0 0 5px #ff4081);
+        filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.75));
+    }
+
+    /* Состояние добавления в «Смотреть позже» */
+    .main__card-btn--watch-later.is-watch-later {
+        border-color: rgba(255, 255, 255, 0.75);
+        background-color: rgba(255, 255, 255, 0.22);
+    }
+
+    .main__card-btn--watch-later.is-watch-later .main__card-btn--wl-icon {
+        filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.75));
     }
 
     /* При перетаскивании трека кнопки принудительно скрываются */
     .main__standart-card--item.is-dragging .main__card-btn--fav,
+    .main__standart-card--item.is-dragging .main__card-btn--watch-later,
     .main__standart-card--item.is-dragging .main__card-btn--watch {
         opacity: 0 !important;
         visibility: hidden !important;

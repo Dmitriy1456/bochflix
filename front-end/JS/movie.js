@@ -19,11 +19,9 @@
     // ==========================================================================
 
     const STORAGE_KEYS = {
-        FAVORITES: 'bochflix_favorites',
         VOLUME: 'bochflix_player_volume',
         MUTED: 'bochflix_player_muted',
         AMBIENT: 'bochflix_ambient_mode_v2',
-        PROGRESS: 'bochflix_watch_progress',
     };
 
     const DEFAULT_BANNER = '../IMAGES/error_items/error_items-img/bochflix-test-img.webp';
@@ -225,6 +223,8 @@
 
         btnFavorite: document.getElementById('btn-favorite'),
         favIconImg: document.getElementById('fav-icon-img'),
+        btnWatchLater: document.getElementById('btn-watch-later'),
+        wlIconImg: document.getElementById('wl-icon-img'),
         btnAmbient: document.getElementById('btn-ambient'),
         btnEpisodes: document.getElementById('btn-episodes'),
         btnAbout: document.getElementById('btn-about'),
@@ -1345,60 +1345,78 @@
     }
 
     function saveWatchProgress(force = false) {
-        if (!state.progressKey || !Number.isFinite(dom.video.duration) || dom.video.duration < 10) return;
-        const now = Date.now();
-        if (!force && now - state.lastSavedProgressAt < 3000) return;
-        state.lastSavedProgressAt = now;
-
-        const map = safeJsonGet(STORAGE_KEYS.PROGRESS, {});
-        const cur = dom.video.currentTime || 0;
-        if (cur >= dom.video.duration - 6) {
-            delete map[state.progressKey];
-        } else if (cur > 3) {
-            map[state.progressKey] = {
-                time: Math.floor(cur),
-                updatedAt: now,
-                season: state.currentEpisode ? state.currentEpisode.season : null,
-                episode: state.currentEpisode ? state.currentEpisode.episode : null,
-            };
+        if (force && window.BochflixProgressTracker && typeof window.BochflixProgressTracker.flushOnExit === 'function') {
+            window.BochflixProgressTracker.flushOnExit();
         }
-        safeJsonSet(STORAGE_KEYS.PROGRESS, map);
     }
 
     // ==========================================================================
-    // 9. ИЗБРАННОЕ, AMBIENT MODE (STRICT DISPLAY: NONE) И СЕРИИ
+    // 9. ИЗБРАННОЕ, СМОТРЕТЬ ПОЗЖЕ, AMBIENT MODE (STRICT DISPLAY: NONE) И СЕРИИ
     // ==========================================================================
 
-    function isFavorite(pnr) {
-        if (!pnr) return false;
-        const favs = safeJsonGet(STORAGE_KEYS.FAVORITES, []);
-        return Array.isArray(favs) && favs.includes(pnr);
+    function isFavorite(movieId) {
+        if (!movieId || !window.BochflixUserData) return false;
+        return window.BochflixUserData.isFavorite(movieId);
+    }
+
+    function isWatchLater(movieId) {
+        if (!movieId || !window.BochflixUserData) return false;
+        return window.BochflixUserData.isWatchLater(movieId);
     }
 
     function updateFavoriteUI() {
-        const fav = state.movie && isFavorite(state.movie.pnr);
-        dom.btnFavorite.classList.toggle('is-favorite', Boolean(fav));
-        dom.btnFavorite.setAttribute('aria-pressed', String(Boolean(fav)));
-        dom.favIconImg.src = fav ? '../IMAGES/icons/favorites.svg' : '../IMAGES/icons/favorites_line.svg';
-        dom.btnFavorite.title = fav ? 'Удалить из избранного' : 'Добавить в избранное';
+        const movieId = state.movie && state.movie.id ? Number(state.movie.id) : null;
+        const fav = Boolean(movieId && isFavorite(movieId));
+        if (dom.btnFavorite) {
+            if (movieId) dom.btnFavorite.setAttribute('data-movie-id', String(movieId));
+            dom.btnFavorite.classList.toggle('is-favorite', fav);
+            dom.btnFavorite.setAttribute('aria-pressed', String(fav));
+            dom.btnFavorite.title = fav ? 'Удалить из избранного' : 'Добавить в избранное';
+        }
+        if (dom.favIconImg) {
+            dom.favIconImg.src = fav ? '../IMAGES/icons/favorites.svg' : '../IMAGES/icons/favorites_line.svg';
+        }
+
+        const wl = Boolean(movieId && isWatchLater(movieId));
+        if (dom.btnWatchLater) {
+            if (movieId) dom.btnWatchLater.setAttribute('data-movie-id', String(movieId));
+            dom.btnWatchLater.classList.toggle('is-watch-later', wl);
+            dom.btnWatchLater.setAttribute('aria-pressed', String(wl));
+            dom.btnWatchLater.title = wl ? 'Убрать из «Смотреть позже»' : 'Смотреть позже';
+        }
+        if (dom.wlIconImg) {
+            dom.wlIconImg.src = wl ? '../IMAGES/icons/watch-later.svg' : '../IMAGES/icons/watch-later_line.svg';
+        }
     }
 
     function toggleFavorite() {
-        if (!state.movie || !state.movie.pnr) return;
-        const pnr = state.movie.pnr;
-        const favs = safeJsonGet(STORAGE_KEYS.FAVORITES, []);
-        const list = Array.isArray(favs) ? favs : [];
-        const idx = list.indexOf(pnr);
-        let added = false;
-        if (idx >= 0) {
-            list.splice(idx, 1);
-        } else {
-            list.push(pnr);
-            added = true;
+        if (!state.movie || !state.movie.id) return;
+        if (window.BochflixUserData && typeof window.BochflixUserData.toggleFavorite === 'function') {
+            window.BochflixUserData.toggleFavorite(state.movie.id, dom.btnFavorite).then((res) => {
+                if (res && res.changed) {
+                    showToast(res.active ? 'Добавлено в избранное' : 'Удалено из избранного');
+                }
+            }).catch(() => {});
+            return;
         }
-        safeJsonSet(STORAGE_KEYS.FAVORITES, list);
-        updateFavoriteUI();
-        showToast(added ? 'Добавлено в избранное' : 'Удалено из избранного');
+        if (window.BochflixAuth && typeof window.BochflixAuth.requireAuth === 'function') {
+            window.BochflixAuth.requireAuth(null, { mode: 'login' });
+        }
+    }
+
+    function toggleWatchLater() {
+        if (!state.movie || !state.movie.id) return;
+        if (window.BochflixUserData && typeof window.BochflixUserData.toggleWatchLater === 'function') {
+            window.BochflixUserData.toggleWatchLater(state.movie.id, dom.btnWatchLater).then((res) => {
+                if (res && res.changed) {
+                    showToast(res.active ? 'Добавлено в «Смотреть позже»' : 'Удалено из «Смотреть позже»');
+                }
+            }).catch(() => {});
+            return;
+        }
+        if (window.BochflixAuth && typeof window.BochflixAuth.requireAuth === 'function') {
+            window.BochflixAuth.requireAuth(null, { mode: 'login' });
+        }
     }
 
     function updateAmbientUI() {
@@ -1479,6 +1497,9 @@
     function selectEpisode(ep, autoPlay = true) {
         if (!ep || !state.movie) return;
         saveWatchProgress(true);
+        if (window.BochflixProgressTracker && typeof window.BochflixProgressTracker.flushOnExit === 'function') {
+            window.BochflixProgressTracker.flushOnExit();
+        }
         cancelNextEpisodeCountdown();
 
         state.currentEpisode = ep;
@@ -1499,10 +1520,11 @@
         url.searchParams.set('id', state.movie.id || state.movie.pnr);
         url.searchParams.set('season', ep.season);
         url.searchParams.set('episode', ep.episode);
+        url.searchParams.delete('t');
         url.searchParams.delete('type');
         history.replaceState({}, '', url.toString());
 
-        loadVideoStream(stream, autoPlay);
+        loadVideoStream(stream, autoPlay, 0, { skipInitialProgressFetch: false });
         renderEpisodesList();
     }
 
@@ -2294,12 +2316,16 @@
 
     let activeMetadataHandler = null;
 
-    function loadVideoStream(url, autoPlay = true, resumeSec = 0) {
+    function loadVideoStream(url, autoPlay = true, resumeSec = 0, trackOpts = {}) {
         state.streamUrl = url;
         state.corsRetried = false;
         state.canReadPixels = true;
         dom.errorOverlay.classList.remove('is-visible');
         dom.buffering.classList.add('is-visible');
+
+        if (window.BochflixProgressTracker && typeof window.BochflixProgressTracker.stop === 'function') {
+            window.BochflixProgressTracker.stop();
+        }
 
         if (activeMetadataHandler) {
             dom.video.removeEventListener('loadedmetadata', activeMetadataHandler);
@@ -2309,8 +2335,8 @@
         const onLoaded = () => {
             activeMetadataHandler = null;
             dom.buffering.classList.remove('is-visible');
-            if (resumeSec > 3 && Number.isFinite(dom.video.duration) && resumeSec < dom.video.duration - 6) {
-                dom.video.currentTime = resumeSec;
+            if (resumeSec >= 1 && Number.isFinite(dom.video.duration) && dom.video.duration > 1 && resumeSec < dom.video.duration - 1) {
+                dom.video.currentTime = Math.min(resumeSec, Math.max(0, dom.video.duration - 1));
             }
             updateTimelineUI();
             visualFx.forceSample();
@@ -2325,15 +2351,34 @@
         dom.video.addEventListener('loadedmetadata', onLoaded, { once: true });
         dom.video.crossOrigin = 'anonymous';
         if (window.BochflixAuth && typeof window.BochflixAuth.guardVideoSource === 'function') {
+            let blockedAsGuest = false;
             window.BochflixAuth.guardVideoSource(dom.video, url, {
                 isTrailer: state.isTrailer,
                 autoPlay,
                 resumeSec,
                 onAuthorized: () => {
                     previewController.setSource(url);
+                    if (
+                        !state.isTrailer
+                        && state.movie
+                        && state.movie.id
+                        && window.BochflixProgressTracker
+                        && typeof window.BochflixProgressTracker.attach === 'function'
+                    ) {
+                        window.BochflixProgressTracker.attach(dom.video, {
+                            movieId: Number(state.movie.id),
+                            season: state.currentEpisode ? Number(state.currentEpisode.season) : null,
+                            episode: state.currentEpisode ? Number(state.currentEpisode.episode) : null,
+                            isTrailer: false,
+                            hasExplicitTimeParam: Boolean(resumeSec > 0),
+                            autoResumeOnAuthReturn: blockedAsGuest,
+                            skipInitialFetch: Boolean(trackOpts.skipInitialProgressFetch),
+                        });
+                    }
                 },
             }).then((allowed) => {
                 if (!allowed) {
+                    blockedAsGuest = true;
                     dom.buffering.classList.remove('is-visible');
                 }
             });
@@ -2358,7 +2403,6 @@
 
         let streamUrl = '';
         let resumeTime = Number.isFinite(ctx.startSec) && ctx.startSec > 0 ? ctx.startSec : 0;
-        const progressMap = safeJsonGet(STORAGE_KEYS.PROGRESS, {});
 
         if (ctx.rawSrc && !ctx.isTrailer && !movie.is_series) {
             streamUrl = resolveUrl(ctx.rawSrc);
@@ -2384,9 +2428,6 @@
 
             state.currentEpisode = chosen;
             state.progressKey = `${movie.pnr}_s${chosen.season}e${chosen.episode}`;
-            if (!resumeTime && progressMap[state.progressKey]) {
-                resumeTime = progressMap[state.progressKey].time || 0;
-            }
             const multiSeason = new Set(state.episodes.map((e) => e.season)).size > 1;
             const prefix = multiSeason ? `${chosen.season} сезон · ${chosen.episode} серия` : `${chosen.episode} серия`;
             dom.subtitleBadge.textContent = chosen.title ? `${prefix} — ${chosen.title}` : prefix;
@@ -2399,9 +2440,6 @@
             renderEpisodesList();
         } else {
             state.progressKey = movie.pnr || String(movie.id);
-            if (!resumeTime && progressMap[state.progressKey]) {
-                resumeTime = progressMap[state.progressKey].time || 0;
-            }
             streamUrl = resolveUrl(movie.movie_page_url || `/movie/video/${movie.pnr}.mp4`);
             dom.subtitleBadge.style.display = 'none';
             dom.miniTitle.textContent = movie.title || 'BOCHFLIX';
@@ -2466,6 +2504,14 @@
             toggleFavorite();
             showHud(true);
         });
+        if (dom.btnWatchLater) {
+            dom.btnWatchLater.addEventListener('click', (e) => {
+                e.stopPropagation();
+                toggleWatchLater();
+                showHud(true);
+            });
+        }
+        document.addEventListener('bochflix:user-lists-updated', updateFavoriteUI);
         dom.btnAmbient.addEventListener('click', (e) => {
             e.stopPropagation();
             toggleAmbientMode();
@@ -2582,9 +2628,29 @@
             dom.errorOverlay.classList.add('is-visible');
         });
 
+        let wasStoppedByAuth = false;
         document.addEventListener('bochflix:video-auth-stopped', () => {
+            wasStoppedByAuth = true;
             dom.buffering.classList.remove('is-visible');
             syncPlayStateUI();
+        });
+        document.addEventListener('bochflix:auth-change', (e) => {
+            if (
+                wasStoppedByAuth
+                && e && e.detail && e.detail.authenticated
+                && !state.isTrailer && state.movie && state.movie.id
+                && window.BochflixProgressTracker
+            ) {
+                wasStoppedByAuth = false;
+                window.BochflixProgressTracker.attach(dom.video, {
+                    movieId: Number(state.movie.id),
+                    season: state.currentEpisode ? Number(state.currentEpisode.season) : null,
+                    episode: state.currentEpisode ? Number(state.currentEpisode.episode) : null,
+                    isTrailer: false,
+                    skipInitialFetch: true,
+                    hasExplicitTimeParam: true,
+                });
+            }
         });
 
         let lastRetryClickAt = 0;
@@ -2617,6 +2683,52 @@
         window.addEventListener('beforeunload', () => saveWatchProgress(true));
     }
 
+    function pickResumeEpisodeFromProgress(progressData, episodes) {
+        if (!progressData || !Array.isArray(episodes) || episodes.length === 0) return null;
+        const matchEpisode = (s, ep) => episodes.find(
+            (item) => Number(item.season) === Number(s) && Number(item.episode) === Number(ep)
+        );
+        const candidates = [];
+        if (Array.isArray(progressData.episodes) && progressData.episodes.length > 0) {
+            for (const row of progressData.episodes) {
+                if (!row || row.finished) continue;
+                const pos = Math.floor(Number(row.position));
+                if (!Number.isFinite(pos) || pos <= 0) continue;
+                const s = Number(row.season);
+                const ep = Number(row.episode);
+                const episodeObj = matchEpisode(s, ep);
+                if (!episodeObj) continue;
+                candidates.push({
+                    episodeObj,
+                    position: pos,
+                    updated_at: String(row.updated_at || ''),
+                });
+            }
+        } else if (!progressData.finished && Number(progressData.position) > 0) {
+            const s = Number(progressData.season);
+            const ep = Number(progressData.episode);
+            const episodeObj = (Number.isInteger(s) && s >= 1 && Number.isInteger(ep) && ep >= 1)
+                ? matchEpisode(s, ep)
+                : null;
+            if (episodeObj) {
+                candidates.push({
+                    episodeObj,
+                    position: Math.floor(Number(progressData.position)),
+                    updated_at: String(progressData.updated_at || ''),
+                });
+            }
+        }
+        if (candidates.length === 0) return null;
+        candidates.sort((a, b) => {
+            const tsCmp = b.updated_at.localeCompare(a.updated_at);
+            if (tsCmp !== 0) return tsCmp;
+            const sCmp = Number(b.episodeObj.season) - Number(a.episodeObj.season);
+            if (sCmp !== 0) return sCmp;
+            return Number(b.episodeObj.episode) - Number(a.episodeObj.episode);
+        });
+        return { episodeObj: candidates[0].episodeObj, position: candidates[0].position };
+    }
+
     async function init() {
         setupVolumeControls();
         setupSpeedControls();
@@ -2632,6 +2744,45 @@
 
         try {
             const movie = await fetchMovieRecord(ctx.id);
+            if (
+                movie
+                && movie.is_series
+                && !ctx.isTrailer
+                && Array.isArray(movie.episodes)
+                && movie.episodes.length > 0
+                && !Number.isFinite(ctx.season)
+                && !Number.isFinite(ctx.episode)
+            ) {
+                try {
+                    if (window.BochflixAuth && typeof window.BochflixAuth.init === 'function') {
+                        await window.BochflixAuth.init();
+                    }
+                    if (window.BochflixAuth && window.BochflixAuth.isAuthenticated()) {
+                        const progRes = await window.BochflixAuth.apiFetch(
+                            `/api/user/progress/${encodeURIComponent(movie.id)}`,
+                            { method: 'GET', headers: { Accept: 'application/json' } }
+                        );
+                        if (progRes && progRes.ok) {
+                            const progData = await progRes.json().catch(() => null);
+                            const resolved = pickResumeEpisodeFromProgress(progData, movie.episodes);
+                            if (resolved) {
+                                ctx.season = Number(resolved.episodeObj.season);
+                                ctx.episode = Number(resolved.episodeObj.episode);
+                                if (!Number.isFinite(ctx.startSec) || ctx.startSec <= 0) {
+                                    ctx.startSec = resolved.position;
+                                }
+                                try {
+                                    const url = new URL(window.location.href);
+                                    url.searchParams.set('id', movie.id || movie.pnr);
+                                    url.searchParams.set('season', String(ctx.season));
+                                    url.searchParams.set('episode', String(ctx.episode));
+                                    history.replaceState({}, '', url.toString());
+                                } catch (_) {}
+                            }
+                        }
+                    }
+                } catch (_) {}
+            }
             applyMovieToPlayer(movie, ctx);
         } catch (err) {
             console.warn('[Player] Ошибка загрузки фильма:', err);

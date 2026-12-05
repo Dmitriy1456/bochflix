@@ -6,14 +6,17 @@
     <meta name="viewport"
         content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, minimum-scale=1.0">
     <link rel="shortcut icon" href="../IMAGES/my_first.ico" type="image/x-icon">
+    <link rel="preload" href="../FONTS/NAMU-Pro.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="../STYLES/reset.css">
-    <link rel="stylesheet" href="../STYLES/informaton.css">
-    <link rel="stylesheet" href="../STYLES/information-optimize.css">
+    <link rel="stylesheet" href="../STYLES/font.css">
+    <link rel="stylesheet" href="../STYLES/informaton.css?v=3">
+    <link rel="stylesheet" href="../STYLES/information-optimize.css?v=3">
     <link rel="stylesheet" href="../STYLES/dynamic-font.css">
     <link rel="stylesheet" href="../STYLES/dot-wave-bg.css">
-    <link rel="stylesheet" href="../STYLES/auth-modal.css">
-    <link rel="stylesheet" href="../STYLES/profile-modal.css">
+    <link rel="stylesheet" href="../STYLES/auth-modal.css?v=2">
+    <link rel="stylesheet" href="../STYLES/profile-modal.css?v=2">
     <link rel="stylesheet" href="../STYLES/cookie-banner.css">
+    <link rel="stylesheet" href="../STYLES/mobile-nav-transitions.css?v=2">
     <title>Information</title>
 </head>
 
@@ -82,14 +85,22 @@
                     <div class="main__top-btn--favorites">
                         <img src="../IMAGES/icons/favorites_line.svg" alt="poster-favorites-icon" id="poster-favorites-icon" class="icon-information">
                     </div>
+                    <div class="main__top-btn--watch-later" role="button" tabindex="0" title="Смотреть позже" aria-label="Смотреть позже">
+                        <img src="../IMAGES/icons/watch-later_line.svg" alt="poster-watch-later-icon" id="poster-watch-later-icon" class="icon-information">
+                    </div>
                 </div>
             </div>
         </div>
         <div class="main__wrapper">
             <div class="main__top--mobile">
-                <div class="main__top--mobile-play">
-                    <img src="../IMAGES/icons/play_icon.svg" alt="Смотреть" id="poster-play-icon" class="icon-information--mobile">
-                    Смотреть
+                <div class="main__top--mobile-primary">
+                    <div class="main__top--mobile-play">
+                        <img src="../IMAGES/icons/play_icon.svg" alt="Смотреть" id="poster-play-icon" class="icon-information--mobile">
+                        Смотреть
+                    </div>
+                    <div class="main__top--mobile-watch-later" role="button" tabindex="0" title="Смотреть позже" aria-label="Смотреть позже">
+                        <img src="../IMAGES/icons/watch-later_line.svg" alt="Смотреть позже" id="poster-watch-later-icon" class="icon-information--mobile">
+                    </div>
                 </div>
                 <div class="main__top--mobile-buttons">
                     <div class="main__top--mobile-trailer">
@@ -98,7 +109,7 @@
                     </div>
                     <div class="main__top--mobile-favorites">
                         <img src="../IMAGES/icons/favorites_line.svg" alt="poster-favorites-icon" id="poster-favorites-icon" class="icon-information--mobile">
-                        В избранное
+                        Избранное
                     </div>
                 </div>
             </div>
@@ -178,12 +189,14 @@
         </div>
     </main>
 
-    <script src="../JS/auth-client.js"></script>
-    <script src="../JS/auth-modal.js"></script>
-    <script src="../JS/profile-modal.js"></script>
-    <script src="../JS/cookie-banner.js"></script>
-    <script src="../JS/dot-wave-bg.js"></script>
-    <script src="../JS/information.js"></script>
-    <script src="../JS/dynamic-font.js" defer></script>
+    <script defer src="../JS/auth-client.js"></script>
+    <script defer src="../JS/mobile-nav-transitions.js?v=5"></script>
+    <script defer src="../JS/user-data.js"></script>
+    <script defer src="../JS/auth-modal.js?v=2"></script>
+    <script defer src="../JS/profile-modal.js?v=2"></script>
+    <script defer src="../JS/cookie-banner.js"></script>
+    <script defer src="../JS/dot-wave-bg.js"></script>
+    <script defer src="../JS/information.js?v=3"></script>
+    <script defer src="../JS/dynamic-font.js"></script>
 </body>
 </html>

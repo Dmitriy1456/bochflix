@@ -26,7 +26,6 @@
     const CONFIG = {
         DEFAULT_BANNER: '../IMAGES/error_items/error_items-img/bochflix-test-img.webp',
         DEFAULT_POSTER: '../IMAGES/error_items/error_items-img/bochflix-test-img-2.jpg',
-        FAVORITES_STORAGE_KEY: 'bochflix_favorites',
     };
 
     function getApiBaseUrl() {
@@ -59,7 +58,7 @@
     /**
      * Формирует URL для страницы видеопроигрывателя movie.html (фильмы, серии сериалов и трейлеры).
      */
-    function buildPlayerUrl(movie, { season = null, episode = null, isTrailer = false } = {}) {
+    function buildPlayerUrl(movie, { season = null, episode = null, startSec = null, isTrailer = false } = {}) {
         const ident = movie && (movie.id || movie.pnr);
         if (!ident) {
             return (movie && movie.movie_page_url && movie.movie_page_url.endsWith('.mp4'))
@@ -70,11 +69,105 @@
         params.set('id', String(ident));
         if (isTrailer) {
             params.set('type', 'trailer');
-        } else if (season !== null && season !== undefined && episode !== null && episode !== undefined) {
-            params.set('season', String(season));
-            params.set('episode', String(episode));
+        } else {
+            if (season !== null && season !== undefined && episode !== null && episode !== undefined) {
+                params.set('season', String(season));
+                params.set('episode', String(episode));
+            }
+            const tSec = Math.floor(Number(startSec));
+            if (Number.isFinite(tSec) && tSec > 0) {
+                params.set('t', String(tSec));
+            }
         }
         return `movie.html?${params.toString()}`;
+    }
+
+    function getFirstSeriesEpisode(movie) {
+        if (!movie || typeof movie !== 'object') return null;
+        const list = [];
+        if (Array.isArray(movie.episodes)) {
+            movie.episodes.forEach((ep) => {
+                if (!ep) return;
+                const season = Number(ep.season) || 1;
+                const episode = Number(ep.episode);
+                if (Number.isInteger(season) && season >= 1 && Number.isInteger(episode) && episode >= 1) {
+                    list.push({ season, episode });
+                }
+            });
+        }
+        if (Array.isArray(movie.seasons)) {
+            movie.seasons.forEach((sg) => {
+                if (!sg || !Array.isArray(sg.episodes)) return;
+                sg.episodes.forEach((ep) => {
+                    if (!ep) return;
+                    const season = Number(ep.season || sg.season) || 1;
+                    const episode = Number(ep.episode);
+                    if (Number.isInteger(season) && season >= 1 && Number.isInteger(episode) && episode >= 1) {
+                        list.push({ season, episode });
+                    }
+                });
+            });
+        }
+        if (list.length === 0) return null;
+        list.sort((a, b) => (a.season - b.season) || (a.episode - b.episode));
+        return list[0];
+    }
+
+    function findLastUnfinishedEpisode(progressData, movie) {
+        if (!progressData || typeof progressData !== 'object') return null;
+
+        const epKeys = new Set();
+        if (movie && Array.isArray(movie.episodes)) {
+            movie.episodes.forEach((ep) => {
+                if (!ep) return;
+                epKeys.add(`${Number(ep.season) || 1}:${Number(ep.episode)}`);
+            });
+        }
+        if (movie && Array.isArray(movie.seasons)) {
+            movie.seasons.forEach((sg) => {
+                if (!sg || !Array.isArray(sg.episodes)) return;
+                sg.episodes.forEach((ep) => {
+                    if (!ep) return;
+                    epKeys.add(`${Number(ep.season || sg.season) || 1}:${Number(ep.episode)}`);
+                });
+            });
+        }
+
+        const rawList = (Array.isArray(progressData.episodes) && progressData.episodes.length > 0)
+            ? progressData.episodes
+            : [progressData];
+
+        const candidates = [];
+        for (const row of rawList) {
+            if (!row || row.finished !== false) continue;
+            const season = Number(row.season);
+            const episode = Number(row.episode);
+            const pos = Math.floor(Number(row.position));
+            if (!Number.isInteger(season) || season < 1 || !Number.isInteger(episode) || episode < 1) {
+                continue;
+            }
+            if (!Number.isFinite(pos) || pos <= 0) {
+                continue;
+            }
+            if (epKeys.size > 0 && !epKeys.has(`${season}:${episode}`)) {
+                continue;
+            }
+            candidates.push({
+                season,
+                episode,
+                position: pos,
+                updated_at: row.updated_at || null,
+            });
+        }
+
+        if (candidates.length === 0) return null;
+        candidates.sort((a, b) => {
+            const tsCmp = String(b.updated_at || '').localeCompare(String(a.updated_at || ''));
+            if (tsCmp !== 0) return tsCmp;
+            if (b.season !== a.season) return b.season - a.season;
+            return b.episode - a.episode;
+        });
+        return candidates[0];
     }
 
     function escapeHtml(str) {
@@ -542,12 +635,19 @@
         const watchMobile = document.querySelector('.main__top--mobile-play');
 
         if (isSeries) {
-            if (mainEl) mainEl.classList.add('is-series-page');
-            if (watchDesktop) watchDesktop.style.display = 'none';
-            if (watchMobile) watchMobile.style.display = 'none';
+            if (mainEl) {
+                mainEl.classList.add('is-series-page');
+                mainEl.classList.remove('has-series-resume');
+            }
+            if (watchDesktop) watchDesktop.style.display = '';
+            if (watchMobile) watchMobile.style.display = '';
             renderSeriesEpisodes(movie);
+            setupSeriesResumeButton(movie);
         } else {
-            if (mainEl) mainEl.classList.remove('is-series-page');
+            if (mainEl) {
+                mainEl.classList.remove('is-series-page');
+                mainEl.classList.remove('has-series-resume');
+            }
             const episodesSection = document.getElementById('series-episodes-section');
             if (episodesSection) {
                 episodesSection.style.display = 'none';
@@ -748,9 +848,9 @@
 
                 card.innerHTML = `
                     <div class="main__episode-preview">
-                        <video class="main__episode-video" src="${escapeHtml(previewSrc)}" preload="metadata" muted playsinline"></video>
+                        <video class="main__episode-video" src="${escapeHtml(previewSrc)}" preload="metadata" muted playsinline></video>
                         <div class="main__episode-play-badge">
-                            <img src="../IMAGES/icons/play_icon.svg" alt="Смотреть">
+                            <img src="../IMAGES/icons/play_icon.svg" alt="Смотреть" loading="lazy">
                         </div>
                         ${durationBadge}
                     </div>
@@ -759,8 +859,9 @@
 
                 // Принудительно декодируем видимый кадр из видеофайла серии и пропускаем чёрный фейд в начале
                 const videoEl = card.querySelector('.main__episode-video');
-                if (videoEl && movie.banner_desktop_url) {
-                    setupEpisodeVideoPreview(videoEl, movie.banner_desktop_url);
+                const fallbackPoster = resolveEpisodePreviewPoster(movie, ep);
+                if (videoEl && fallbackPoster) {
+                    setupEpisodeVideoPreview(videoEl, fallbackPoster);
                 }
 
                 card.addEventListener('click', (e) => {
@@ -781,6 +882,23 @@
             seasonEl.appendChild(track);
             container.appendChild(seasonEl);
         });
+    }
+
+    function resolveEpisodePreviewPoster(movie, ep) {
+        // Всегда используем только 16:9-источники для превью серий на любых устройствах и ориентациях (6:5 исключён).
+        const candidates = [
+            ep && ep.preview_url,
+            ep && ep.thumbnail_url,
+            movie && movie.banner_desktop_url,
+            movie && movie.banner,
+            movie && movie.backdrop_16_9,
+            movie && movie.backdrop_url,
+            movie && movie.backdrop,
+            movie && movie.horizontal_poster,
+            movie && movie.wide_poster,
+        ];
+        const raw = candidates.find((val) => typeof val === 'string' && val.trim().length > 0);
+        return raw ? resolveUrl(raw.trim()) : CONFIG.DEFAULT_BANNER;
     }
 
     function isVideoFrameDark(videoEl) {
@@ -869,61 +987,189 @@
     // 7. ИЗБРАННОЕ И НАВИГАЦИЯ
     // ==========================================================================
 
+    let seriesResumeBound = false;
+    let activeSeriesMovie = null;
+    let currentSeriesResumeTarget = null;
+    let seriesResumeReqSeq = 0;
+
+    function setupSeriesResumeButton(movie) {
+        activeSeriesMovie = movie || null;
+        currentSeriesResumeTarget = null;
+        const mainEl = document.querySelector('.main');
+        const watchDesktop = document.querySelector('.main__top-btn--watch');
+        const watchMobile = document.querySelector('.main__top--mobile-play');
+
+        const setWatchLabel = (label) => {
+            if (watchDesktop) {
+                watchDesktop.style.display = '';
+                watchDesktop.setAttribute('title', label);
+                watchDesktop.setAttribute('aria-label', label);
+                watchDesktop.innerHTML = `<img src="../IMAGES/icons/play_icon.svg" alt="${label}" id="poster-play-icon" class="icon-information"> ${label}`;
+            }
+            if (watchMobile) {
+                watchMobile.style.display = '';
+                watchMobile.setAttribute('title', label);
+                watchMobile.setAttribute('aria-label', label);
+                watchMobile.innerHTML = `<img src="../IMAGES/icons/play_icon.svg" alt="${label}" id="poster-play-icon" class="icon-information--mobile"> ${label}`;
+            }
+        };
+
+        const applyResumeTarget = (target) => {
+            currentSeriesResumeTarget = target || null;
+            if (!target) {
+                setWatchLabel('Смотреть');
+                if (mainEl) mainEl.classList.remove('has-series-resume');
+                return;
+            }
+            setWatchLabel('Продолжить');
+            if (mainEl) mainEl.classList.add('has-series-resume');
+        };
+
+        // По умолчанию на странице сериала сразу показываем «Смотреть» в стиле фильмов
+        setWatchLabel('Смотреть');
+
+        const refreshSeriesResume = async () => {
+            const reqId = ++seriesResumeReqSeq;
+            const targetMovie = activeSeriesMovie;
+            if (!targetMovie || !targetMovie.id || !targetMovie.is_series) {
+                applyResumeTarget(null);
+                return;
+            }
+            const auth = window.BochflixAuth;
+            if (!auth || typeof auth.isAuthenticated !== 'function' || !auth.isAuthenticated()) {
+                applyResumeTarget(null);
+                return;
+            }
+            try {
+                const res = await auth.apiFetch(`/api/user/progress/${encodeURIComponent(targetMovie.id)}`, {
+                    method: 'GET',
+                    headers: { Accept: 'application/json' },
+                });
+                if (reqId !== seriesResumeReqSeq || activeSeriesMovie !== targetMovie) return;
+                if (!res || !res.ok) {
+                    applyResumeTarget(null);
+                    return;
+                }
+                const data = await res.json().catch(() => null);
+                if (reqId !== seriesResumeReqSeq || activeSeriesMovie !== targetMovie) return;
+                applyResumeTarget(findLastUnfinishedEpisode(data, targetMovie));
+            } catch (_) {
+                if (reqId === seriesResumeReqSeq) {
+                    applyResumeTarget(null);
+                }
+            }
+        };
+
+        if (!seriesResumeBound) {
+            seriesResumeBound = true;
+            const onResumeClick = (e) => {
+                if (!activeSeriesMovie || !activeSeriesMovie.is_series) {
+                    return;
+                }
+                e.preventDefault();
+                e.stopPropagation();
+                if (currentSeriesResumeTarget) {
+                    window.location.href = buildPlayerUrl(activeSeriesMovie, {
+                        season: currentSeriesResumeTarget.season,
+                        episode: currentSeriesResumeTarget.episode,
+                        startSec: currentSeriesResumeTarget.position,
+                    });
+                    return;
+                }
+                const firstEp = getFirstSeriesEpisode(activeSeriesMovie);
+                window.location.href = firstEp
+                    ? buildPlayerUrl(activeSeriesMovie, { season: firstEp.season, episode: firstEp.episode })
+                    : buildPlayerUrl(activeSeriesMovie);
+            };
+            if (watchDesktop) watchDesktop.addEventListener('click', onResumeClick);
+            if (watchMobile) watchMobile.addEventListener('click', onResumeClick);
+            document.addEventListener('bochflix:auth-change', refreshSeriesResume);
+        }
+
+        const initPromise = (window.BochflixAuth && typeof window.BochflixAuth.init === 'function')
+            ? Promise.resolve(window.BochflixAuth.init()).catch(() => null)
+            : Promise.resolve(null);
+        initPromise.then(refreshSeriesResume);
+    }
+
     function setupFavorites(movie) {
         const favDesktop = document.querySelector('.main__top-btn--favorites');
         const favMobile = document.querySelector('.main__top--mobile-favorites');
-        if (!favDesktop && !favMobile) return;
+        const wlDesktop = document.querySelector('.main__top-btn--watch-later');
+        const wlMobile = document.querySelector('.main__top--mobile-watch-later');
+        const movieId = movie && movie.id ? Number(movie.id) : null;
 
-        function getFavorites() {
-            try {
-                return JSON.parse(localStorage.getItem(CONFIG.FAVORITES_STORAGE_KEY) || '[]');
-            } catch (_) {
-                return [];
-            }
+        [favDesktop, favMobile].forEach((el) => {
+            if (el && movieId) el.setAttribute('data-movie-id', String(movieId));
+        });
+        [wlDesktop, wlMobile].forEach((el) => {
+            if (el && movieId) el.setAttribute('data-movie-id', String(movieId));
+        });
+
+        function updateVisual() {
+            const isFav = Boolean(movieId && window.BochflixUserData && window.BochflixUserData.isFavorite(movieId));
+            [favDesktop, favMobile].forEach((el) => {
+                if (!el) return;
+                el.classList.toggle('is-favorite', isFav);
+                el.setAttribute('aria-pressed', String(isFav));
+                el.style.borderColor = isFav ? '#ffffff' : '';
+                el.style.color = isFav ? '#ffffff' : '';
+                const icon = el.querySelector('img');
+                if (icon) {
+                    icon.src = isFav ? '../IMAGES/icons/favorites.svg' : '../IMAGES/icons/favorites_line.svg';
+                    icon.style.opacity = isFav ? '1' : '0.6';
+                }
+            });
+
+            const isWl = Boolean(movieId && window.BochflixUserData && window.BochflixUserData.isWatchLater(movieId));
+            [wlDesktop, wlMobile].forEach((el) => {
+                if (!el) return;
+                el.classList.toggle('is-watch-later', isWl);
+                el.setAttribute('aria-pressed', String(isWl));
+                el.style.borderColor = isWl ? '#ffffff' : '';
+                el.style.color = isWl ? '#ffffff' : '';
+                const icon = el.querySelector('img');
+                if (icon) {
+                    icon.src = isWl ? '../IMAGES/icons/watch-later.svg' : '../IMAGES/icons/watch-later_line.svg';
+                    icon.style.opacity = isWl ? '1' : '0.6';
+                }
+            });
         }
 
-        function setFavorites(arr) {
-            try {
-                localStorage.setItem(CONFIG.FAVORITES_STORAGE_KEY, JSON.stringify(arr));
-            } catch (_) { }
-        }
+        updateVisual();
 
-        function updateVisual(isFav) {
-            if (favDesktop) {
-                favDesktop.style.borderColor = isFav ? '#ff4081' : '';
-                favDesktop.style.color = isFav ? '#ff4081' : '';
-                const icon = favDesktop.querySelector('img');
-                if (icon) icon.style.opacity = isFav ? '1' : '0.6';
-            }
-            if (favMobile) {
-                favMobile.style.borderColor = isFav ? '#ff4081' : '';
-                favMobile.style.color = isFav ? '#ff4081' : '';
-                const icon = favMobile.querySelector('img');
-                if (icon) icon.style.opacity = isFav ? '1' : '0.6';
-            }
-        }
-
-        const currentFavs = getFavorites();
-        updateVisual(currentFavs.includes(movie.pnr));
-
-        function toggle(e) {
+        function toggleFav(e) {
             e.preventDefault();
             e.stopPropagation();
-            const favs = getFavorites();
-            const idx = favs.indexOf(movie.pnr);
-            let nowFav = false;
-            if (idx >= 0) {
-                favs.splice(idx, 1);
-            } else {
-                favs.push(movie.pnr);
-                nowFav = true;
+            if (!movieId) return;
+            if (window.BochflixUserData && typeof window.BochflixUserData.toggleFavorite === 'function') {
+                window.BochflixUserData.toggleFavorite(movieId, e.currentTarget);
+                return;
             }
-            setFavorites(favs);
-            updateVisual(nowFav);
+            if (window.BochflixAuth && typeof window.BochflixAuth.requireAuth === 'function') {
+                window.BochflixAuth.requireAuth(null, { mode: 'login' });
+            }
         }
 
-        if (favDesktop) favDesktop.addEventListener('click', toggle);
-        if (favMobile) favMobile.addEventListener('click', toggle);
+        function toggleWl(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            if (!movieId) return;
+            if (window.BochflixUserData && typeof window.BochflixUserData.toggleWatchLater === 'function') {
+                window.BochflixUserData.toggleWatchLater(movieId, e.currentTarget);
+                return;
+            }
+            if (window.BochflixAuth && typeof window.BochflixAuth.requireAuth === 'function') {
+                window.BochflixAuth.requireAuth(null, { mode: 'login' });
+            }
+        }
+
+        if (favDesktop) favDesktop.addEventListener('click', toggleFav);
+        if (favMobile) favMobile.addEventListener('click', toggleFav);
+        if (wlDesktop) wlDesktop.addEventListener('click', toggleWl);
+        if (wlMobile) wlMobile.addEventListener('click', toggleWl);
+
+        document.addEventListener('bochflix:user-lists-updated', updateVisual);
     }
 
     function setupNavigation() {
@@ -940,12 +1186,20 @@
             });
         });
 
+        const goPage = (url) => {
+            if (window.BochflixNav && typeof window.BochflixNav.go === 'function') {
+                window.BochflixNav.go(url);
+            } else {
+                window.location.href = url;
+            }
+        };
+
         // Логотипы (переход на главную)
         const logoButtons = document.querySelectorAll('.header__left-logo, .header__logo--mobile, .aside__main--mobile');
         logoButtons.forEach(logo => {
             logo.addEventListener('click', (e) => {
                 e.preventDefault();
-                window.location.href = 'index.html';
+                goPage('index.html');
             });
         });
 
@@ -955,7 +1209,7 @@
             if (item.textContent.trim().toLowerCase().includes('каталог') || item.classList.contains('aside__catalog--mobile')) {
                 item.addEventListener('click', (e) => {
                     e.preventDefault();
-                    window.location.href = 'catalog.html';
+                    goPage('catalog.html');
                 });
             }
         });
@@ -1009,6 +1263,13 @@
             redirectToHome404();
         }
     }
+
+    window.BochflixInfoHelpers = {
+        findLastUnfinishedEpisode,
+        getFirstSeriesEpisode,
+        resolveEpisodePreviewPoster,
+        buildPlayerUrl,
+    };
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', init);

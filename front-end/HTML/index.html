@@ -6,15 +6,33 @@
     <meta name="viewport"
         content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, minimum-scale=1.0">
     <link rel="shortcut icon" href="../IMAGES/my_first.ico" type="image/x-icon">
+    <link rel="preload" href="../FONTS/NAMU-Pro.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="../STYLES/reset.css">
+    <link rel="stylesheet" href="../STYLES/font.css">
     <link rel="stylesheet" href="../STYLES/style.css">
     <link rel="stylesheet" href="../STYLES/optimize.css">
     <link rel="stylesheet" href="../STYLES/dot-wave-bg.css">
     <link rel="stylesheet" href="../STYLES/error.css">
-    <link rel="stylesheet" href="../STYLES/auth-modal.css">
-    <link rel="stylesheet" href="../STYLES/profile-modal.css">
+    <link rel="stylesheet" href="../STYLES/auth-modal.css?v=2">
+    <link rel="stylesheet" href="../STYLES/profile-modal.css?v=2">
     <link rel="stylesheet" href="../STYLES/cookie-banner.css">
+    <link rel="stylesheet" href="../STYLES/mobile-nav-transitions.css?v=2">
     <title>BOCHFLIX</title>
+    <meta name="description" content="Онлайн-кинотеатр BOCHFLIX — фильмы и сериалы в высоком качестве.">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="BOCHFLIX">
+    <meta property="og:locale" content="ru_RU">
+    <meta property="og:title" content="BOCHFLIX">
+    <meta property="og:description" content="Онлайн-кинотеатр BOCHFLIX — фильмы и сериалы в высоком качестве.">
+    <meta property="og:image" content="/IMAGES/og/bochflix-share-og.png">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="BOCHFLIX — Онлайн-кинотеатр">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="BOCHFLIX">
+    <meta name="twitter:description" content="Онлайн-кинотеатр BOCHFLIX — фильмы и сериалы в высоком качестве.">
+    <meta name="twitter:image" content="/IMAGES/og/bochflix-share-og.png">
 </head>
 
 <body>
@@ -29,8 +47,8 @@
         </script>
         <aside class="aside">
             <div class="aside__top">
-                <img src="../IMAGES/logos/kino-logo.png" alt="aside-logo" class="aside__top-logo">
-                <img src="../IMAGES/icons/arrow.svg" alt="aside-arrow" class="aside__top-arrow">
+                <img src="../IMAGES/logos/kino-logo.png" alt="aside-logo" class="aside__top-logo" loading="lazy">
+                <img src="../IMAGES/icons/arrow.svg" alt="aside-arrow" class="aside__top-arrow" loading="lazy">
             </div>
             <div class="aside__search">
                 <input type="text" class="aside__search-input" placeholder="Поиск...">
@@ -38,28 +56,28 @@
             <div class="aside__home">
                 <div class="aside__home-title">Навигация</div>
                 <div class="aside__home-item aside-item">
-                    <img src="../IMAGES/icons/home_line.svg" alt="aside-img" class="aside__home-item-img">
-                    <img src="../IMAGES/icons/home.svg" alt="aside-img" class="aside__home-item-img--hover">
+                    <img src="../IMAGES/icons/home_line.svg" alt="aside-img" class="aside__home-item-img" loading="lazy">
+                    <img src="../IMAGES/icons/home.svg" alt="aside-img" class="aside__home-item-img--hover" loading="lazy">
                     <div class="aside__item-text">Главная</div>
                 </div>
                 <div class="aside__home-item aside-item">
-                    <img src="../IMAGES/icons/popular_line.svg" alt="aside-img" class="aside__home-item-img">
-                    <img src="../IMAGES/icons/popular.svg" alt="aside-img" class="aside__home-item-img--hover">
+                    <img src="../IMAGES/icons/popular_line.svg" alt="aside-img" class="aside__home-item-img" loading="lazy">
+                    <img src="../IMAGES/icons/popular.svg" alt="aside-img" class="aside__home-item-img--hover" loading="lazy">
                     <div class="aside__item-text">Новое & популярное</div>
                 </div>
                 <div class="aside__home-item aside-item">
-                    <img src="../IMAGES/icons/catalog_line.svg" alt="aside-img" class="aside__home-item-img">
-                    <img src="../IMAGES/icons/catalog.svg" alt="aside-img" class="aside__home-item-img--hover">
+                    <img src="../IMAGES/icons/catalog_line.svg" alt="aside-img" class="aside__home-item-img" loading="lazy">
+                    <img src="../IMAGES/icons/catalog.svg" alt="aside-img" class="aside__home-item-img--hover" loading="lazy">
                     <div class="aside__item-text">Каталог</div>
                 </div>
                 <div class="aside__home-item aside-item">
-                    <img src="../IMAGES/icons/shorts_line.svg" alt="aside-img" class="aside__home-item-img">
-                    <img src="../IMAGES/icons/shorts.svg" alt="aside-img" class="aside__home-item-img--hover">
+                    <img src="../IMAGES/icons/shorts_line.svg" alt="aside-img" class="aside__home-item-img" loading="lazy">
+                    <img src="../IMAGES/icons/shorts.svg" alt="aside-img" class="aside__home-item-img--hover" loading="lazy">
                     <div class="aside__item-text">Кино-shorts</div>
                 </div>
                 <div class="aside__home-item aside-item">
-                    <img src="../IMAGES/icons/favorites_line.svg" alt="aside-img" class="aside__home-item-img">
-                    <img src="../IMAGES/icons/favorites.svg" alt="aside-img" class="aside__home-item-img--hover">
+                    <img src="../IMAGES/icons/favorites_line.svg" alt="aside-img" class="aside__home-item-img" loading="lazy">
+                    <img src="../IMAGES/icons/favorites.svg" alt="aside-img" class="aside__home-item-img--hover" loading="lazy">
                     <div class="aside__item-text">Избранное</div>
                 </div>
             </div>
@@ -67,19 +85,19 @@
                 <div class="aside__library-title">Библиотека</div>
                 <div class="aside__library-item aside-item">
                     <img src="../IMAGES/icons/continue-watching_line.svg" alt="aside-img"
-                        class="aside__library-item-img">
+                        class="aside__library-item-img" loading="lazy">
                     <img src="../IMAGES/icons/continue-watching.svg" alt="aside-img"
-                        class="aside__library-item-img--hover">
+                        class="aside__library-item-img--hover" loading="lazy">
                     <div class="aside__item-text">Продолжить просмотр</div>
                 </div>
                 <div class="aside__library-item aside-item">
-                    <img src="../IMAGES/icons/watch-later_line.svg" alt="aside-img" class="aside__library-item-img">
-                    <img src="../IMAGES/icons/watch-later.svg" alt="aside-img" class="aside__library-item-img--hover">
+                    <img src="../IMAGES/icons/watch-later_line.svg" alt="aside-img" class="aside__library-item-img" loading="lazy">
+                    <img src="../IMAGES/icons/watch-later.svg" alt="aside-img" class="aside__library-item-img--hover" loading="lazy">
                     <div class="aside__item-text">Смотреть позже</div>
                 </div>
                 <div class="aside__library-item aside-item">
-                    <img src="../IMAGES/icons/account_line.svg" alt="aside-img" class="aside__library-item-img">
-                    <img src="../IMAGES/icons/account.svg" alt="aside-img" class="aside__library-item-img--hover">
+                    <img src="../IMAGES/icons/account_line.svg" alt="aside-img" class="aside__library-item-img" loading="lazy">
+                    <img src="../IMAGES/icons/account.svg" alt="aside-img" class="aside__library-item-img--hover" loading="lazy">
                     <div class="aside__item-text">Мой профиль</div>
                 </div>
             </div>
@@ -203,13 +221,15 @@
             </main>
         </div>
     </div>
+    <script defer src="../JS/auth-client.js"></script>
+    <script defer src="../JS/mobile-nav-transitions.js?v=5"></script>
+    <script defer src="../JS/user-data.js"></script>
+    <script defer src="../JS/auth-modal.js?v=2"></script>
+    <script defer src="../JS/profile-modal.js?v=2"></script>
+    <script defer src="../JS/cookie-banner.js"></script>
+    <script defer src="../JS/dot-wave-bg.js"></script>
+    <script defer src="../JS/script.js"></script>
+    <script defer src="../JS/frontend_loader.js"></script>
 </body>
-<script src="../JS/auth-client.js"></script>
-<script src="../JS/auth-modal.js"></script>
-<script src="../JS/profile-modal.js"></script>
-<script src="../JS/cookie-banner.js"></script>
-<script src="../JS/dot-wave-bg.js"></script>
-<script src="../JS/script.js"></script>
-<script src="../JS/frontend_loader.js"></script>
 
 </html>

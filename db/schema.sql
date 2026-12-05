@@ -26,9 +26,29 @@ CREATE TABLE IF NOT EXISTS History (
     Time_code  INTEGER NOT NULL DEFAULT 0 CHECK (Time_code >= 0),
     Updated_At TEXT NOT NULL,
     Finished   INTEGER NOT NULL DEFAULT 0 CHECK (Finished IN (0, 1)),
+    Season     INTEGER DEFAULT NULL CHECK (Season IS NULL OR Season >= 1),
+    Episode    INTEGER DEFAULT NULL CHECK (Episode IS NULL OR Episode >= 1),
     PRIMARY KEY (UID, movie_id),
     FOREIGN KEY (UID) REFERENCES Users(UID) ON DELETE CASCADE
 );
+
+CREATE INDEX IF NOT EXISTS idx_history_uid_updated
+    ON History (UID, Updated_At DESC);
+
+CREATE TABLE IF NOT EXISTS Episode_History (
+    UID        TEXT NOT NULL,
+    movie_id   INTEGER NOT NULL,
+    Season     INTEGER NOT NULL CHECK (Season >= 1),
+    Episode    INTEGER NOT NULL CHECK (Episode >= 1),
+    Time_code  INTEGER NOT NULL DEFAULT 0 CHECK (Time_code >= 0),
+    Updated_At TEXT NOT NULL,
+    Finished   INTEGER NOT NULL DEFAULT 0 CHECK (Finished IN (0, 1)),
+    PRIMARY KEY (UID, movie_id, Season, Episode),
+    FOREIGN KEY (UID) REFERENCES Users(UID) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_episode_history_uid_movie_updated
+    ON Episode_History (UID, movie_id, Updated_At DESC, Season DESC, Episode DESC);
 
 CREATE TABLE IF NOT EXISTS Favorites_Link (
     UID      TEXT NOT NULL,
@@ -38,6 +58,9 @@ CREATE TABLE IF NOT EXISTS Favorites_Link (
     FOREIGN KEY (UID) REFERENCES Users(UID) ON DELETE CASCADE
 );
 
+CREATE INDEX IF NOT EXISTS idx_favorites_link_uid_added
+    ON Favorites_Link (UID, Added_At DESC);
+
 CREATE TABLE IF NOT EXISTS Watch_Later (
     UID      TEXT NOT NULL,
     movie_id INTEGER NOT NULL,
@@ -45,6 +68,9 @@ CREATE TABLE IF NOT EXISTS Watch_Later (
     PRIMARY KEY (UID, movie_id),
     FOREIGN KEY (UID) REFERENCES Users(UID) ON DELETE CASCADE
 );
+
+CREATE INDEX IF NOT EXISTS idx_watch_later_uid_added
+    ON Watch_Later (UID, Added_At DESC);
 
 CREATE TABLE IF NOT EXISTS Refresh_Tokens (
     token_hash  TEXT PRIMARY KEY,

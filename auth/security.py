@@ -142,13 +142,19 @@ def hash_refresh_token(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
-def create_access_token(uid: str, role: str, settings: AuthSettings) -> str:
+def create_access_token(
+    uid: str,
+    role: str,
+    settings: AuthSettings,
+    session_version: int = 0,
+) -> str:
     """Создаёт JWT access-токен HS256 с подписью текущим ключом."""
     now = datetime.now(timezone.utc)
     expire = now + timedelta(minutes=settings.ACCESS_EXPIRE_MINUTES)
     payload = {
         "sub": uid,
         "role": role,
+        "ver": int(session_version),
         "exp": int(expire.timestamp()),
         "iat": int(now.timestamp()),
         "jti": secrets.token_urlsafe(16),

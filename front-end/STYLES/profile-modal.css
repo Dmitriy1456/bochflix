@@ -236,7 +236,7 @@ body.profile-modal-open {
     transform: translate3d(0, 14px, 0) scale(0.96);
 }
 
-/* Шапка карточки: бренд Kino ID + стрелка выхода */
+/* Шапка карточки: бренд BOCHFLIX ID + стрелка выхода */
 .profile-card__top {
     display: flex;
     align-items: center;
@@ -247,21 +247,23 @@ body.profile-modal-open {
 .profile-card__brand {
     display: inline-flex;
     align-items: center;
-    gap: 2px;
-    opacity: 0.9;
+    justify-content: center;
+    overflow: hidden;
+    flex-shrink: 0;
+    width: 112px;
+    height: 34px;
+    opacity: 0.95;
 }
 
 .profile-card__brand-logo {
-    width: auto;
-    height: 1.55rem;
+    width: 114%;
+    max-width: none;
+    height: auto;
+    flex-shrink: 0;
     display: block;
-}
-
-.profile-card__brand-text {
-    font-size: 1.55rem;
-    font-weight: 600;
-    line-height: 1;
-    color: #ffffff;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-drag: none;
 }
 
 .profile-card__close {
@@ -639,12 +641,9 @@ body.profile-modal-open {
         gap: 14px;
     }
 
-    .profile-card__brand-logo {
-        height: 1.4rem;
-    }
-
-    .profile-card__brand-text {
-        font-size: 1.4rem;
+    .profile-card__brand {
+        width: 100px;
+        height: 30px;
     }
 
     .profile-card__close {
@@ -704,12 +703,9 @@ body.profile-modal-open {
         gap: 13px;
     }
 
-    .profile-card__brand-logo {
-        height: 1.3rem;
-    }
-
-    .profile-card__brand-text {
-        font-size: 1.3rem;
+    .profile-card__brand {
+        width: 92px;
+        height: 28px;
     }
 
     .profile-card__close {

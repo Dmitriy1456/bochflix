@@ -22,12 +22,14 @@ from .config import AuthSettings, get_settings, validate_startup_settings
 from .cookies import REFRESH_COOKIE_NAME, clear_auth_cookies, set_auth_cookies
 from .db import (
     blacklist_access_jti,
+    bump_user_session_version,
     cleanup_expired_tokens,
     create_user,
     from_utc_iso,
     get_refresh_token,
     get_user_by_login,
     get_user_by_uid,
+    get_user_session_version,
     init_auth_db,
     is_refresh_family_terminated,
     maybe_cleanup_expired_tokens,
@@ -318,7 +320,10 @@ async def login(request: Request, response: Response, payload: LoginRequest):
     now_iso = to_utc_iso(now)
     refresh_expires_iso = to_utc_iso(now + timedelta(days=settings.REFRESH_EXPIRE_DAYS))
 
-    access_token = create_access_token(user["UID"], user["Role"], settings)
+    session_version = await asyncio.to_thread(get_user_session_version, settings, user["UID"])
+    access_token = create_access_token(
+        user["UID"], user["Role"], settings, session_version=session_version
+    )
     refresh_token = generate_refresh_token()
     refresh_hash = hash_refresh_token(refresh_token)
     family_id = str(uuid.uuid4())
@@ -412,7 +417,10 @@ def refresh_tokens(request: Request, response: Response):
 
     maybe_cleanup_expired_tokens(settings)
 
-    new_access_token = create_access_token(user["UID"], user["Role"], settings)
+    session_version = get_user_session_version(settings, user["UID"])
+    new_access_token = create_access_token(
+        user["UID"], user["Role"], settings, session_version=session_version
+    )
     set_auth_cookies(
         response,
         access_token=new_access_token,
@@ -470,6 +478,7 @@ def logout_all(
     settings = get_settings()
     now_iso = to_utc_iso(utc_now())
     revoke_all_user_refresh_tokens(settings, uid, now_iso)
+    bump_user_session_version(settings, uid)
 
     access_token = extract_access_token(request, credentials)
     if access_token and len(access_token) <= 4096:

@@ -183,15 +183,25 @@ body.auth-modal-open {
     margin-bottom: 30px;
 }
 
-.auth-modal .profile__title--img {
-    width: auto;
-    height: 3rem;
+.auth-modal .profile__title--logo {
+    width: 230px;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    flex-shrink: 0;
 }
 
-.auth-modal .profile__title--text {
-    font-size: 3rem;
-    font-weight: 600;
-    line-height: 1;
+.auth-modal .profile__title--img {
+    width: 100%;
+    max-width: none;
+    height: auto;
+    flex-shrink: 0;
+    display: block;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-drag: none;
 }
 
 /* profile__main ------------------------------------------------------------ */
@@ -642,12 +652,9 @@ body.auth-modal-open {
         margin-bottom: 16px;
     }
 
-    .auth-modal .profile__title--img {
-        height: 2.2rem;
-    }
-
-    .auth-modal .profile__title--text {
-        font-size: 2.2rem;
+    .auth-modal .profile__title--logo {
+        width: 176px;
+        height: 46px;
     }
 
     .auth-modal .profile__field,
@@ -762,12 +769,9 @@ body.auth-modal-open {
         margin-bottom: 14px;
     }
 
-    .auth-modal .profile__title--img {
-        height: 1.95rem;
-    }
-
-    .auth-modal .profile__title--text {
-        font-size: 1.95rem;
+    .auth-modal .profile__title--logo {
+        width: 158px;
+        height: 42px;
     }
 
     .auth-modal .profile__field,
@@ -837,12 +841,9 @@ body.auth-modal-open {
         margin-bottom: 13px;
     }
 
-    .auth-modal .profile__title--img {
-        height: 1.82rem;
-    }
-
-    .auth-modal .profile__title--text {
-        font-size: 1.82rem;
+    .auth-modal .profile__title--logo {
+        width: 148px;
+        height: 39px;
     }
 
     .auth-modal .profile__field,
@@ -907,12 +908,9 @@ body.auth-modal-open {
         width: 90%;
     }
 
-    .auth-modal .profile__title--img {
-        height: 1.7rem;
-    }
-
-    .auth-modal .profile__title--text {
-        font-size: 1.7rem;
+    .auth-modal .profile__title--logo {
+        width: 138px;
+        height: 36px;
     }
 
     .auth-modal .input-box,
@@ -952,12 +950,9 @@ body.auth-modal-open {
         margin-bottom: 11px;
     }
 
-    .auth-modal .profile__title--img {
-        height: 1.85rem;
-    }
-
-    .auth-modal .profile__title--text {
-        font-size: 1.85rem;
+    .auth-modal .profile__title--logo {
+        width: 150px;
+        height: 40px;
     }
 
     .auth-modal .profile__field,
@@ -1011,12 +1006,9 @@ body.auth-modal-open {
         margin-bottom: 9px;
     }
 
-    .auth-modal .profile__title--img {
-        height: 1.7rem;
-    }
-
-    .auth-modal .profile__title--text {
-        font-size: 1.7rem;
+    .auth-modal .profile__title--logo {
+        width: 138px;
+        height: 36px;
     }
 
     .auth-modal .input-box,

@@ -36,7 +36,7 @@ if __name__ == "__main__":
         # но передаём их явно для watchfiles и ограниченных директорий перезагрузки.
         run_kwargs.update(
             {
-                "reload_dirs": ["backend", "auth", "db"],
+                "reload_dirs": ["backend", "auth", "db", "user_data"],
                 "reload_includes": ["*.py"],
                 "reload_excludes": [
                     "*.db",

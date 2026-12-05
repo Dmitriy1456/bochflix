@@ -36,6 +36,7 @@ except ImportError:
 from auth.config import get_settings as get_auth_settings
 from auth.dependencies import get_current_uid
 from auth.router import router as auth_module_router
+from user_data.router import router as user_data_router
 
 
 class _BodyTooLargeError(Exception):
@@ -193,6 +194,7 @@ app.add_middleware(MaxBodySizeMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,
+    allow_origin_regex=r"^http://(?:localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+)(?::\d+)?$",
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "Authorization", "Accept", "Origin"],
@@ -231,6 +233,7 @@ async def sqlalchemy_operational_error_handler(request: Request, exc: SQLAlchemy
 # Подключение маршрутов API (поддерживаем оба префикса: /api и /api/v1)
 app.include_router(movies_router, prefix="/api")
 app.include_router(movies_router, prefix="/api/v1")
+app.include_router(user_data_router, prefix="/api")
 app.include_router(auth_module_router, prefix="/auth")
 
 

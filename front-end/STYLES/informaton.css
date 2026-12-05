@@ -1,5 +1,3 @@
-@import url('font.css');
-
 *::-webkit-scrollbar {
     display: none;
 }
@@ -221,22 +219,27 @@ body {
     color: black;
     background-color: white;
     padding: 0 15px;
+    white-space: nowrap;
+    flex-shrink: 0;
     transition: transform .3s ease, box-shadow .3s ease;
 }
 
-.main__top-btn--favorites {
+.main__top-btn--favorites,
+.main__top-btn--watch-later {
     cursor: pointer;
     width: 48px;
     height: 48px;
     display: flex;
     align-items: center;
     justify-content: center;
+    flex-shrink: 0;
     border-radius: 10px;
     transition: transform .3s ease, box-shadow .3s ease;
 }
 
 .main__top-btn--trailer,
-.main__top-btn--favorites {
+.main__top-btn--favorites,
+.main__top-btn--watch-later {
     background-color: rgba(42, 42, 42, 0.85);
     backdrop-filter: blur(6px);
     -webkit-backdrop-filter: blur(6px);
@@ -245,7 +248,8 @@ body {
 }
 
 #poster-trailer-icon,
-#poster-favorites-icon {
+#poster-favorites-icon,
+#poster-watch-later-icon {
     opacity: .6;
 }
 
@@ -591,8 +595,6 @@ body {
 
 /* series episodes (Desktop-First) ---------------------------- */
 
-.main.is-series-page .main__top-btn--watch,
-.main.is-series-page .main__top--mobile-play,
 .main.is-series-page .main__info--duration {
     display: none !important;
 }
@@ -659,6 +661,7 @@ body {
     position: relative;
     width: 100%;
     aspect-ratio: 16 / 9;
+    height: auto;
     border-radius: 14px;
     overflow: hidden;
     background-color: #141414;
@@ -667,8 +670,11 @@ body {
 }
 
 .main__episode-video {
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
+    aspect-ratio: 16 / 9;
     object-fit: cover;
     object-position: center;
     display: block;
@@ -765,7 +771,8 @@ body {
 @media (hover:hover) {
     .main__top-btn--watch:hover,
     .main__top-btn--trailer:hover,
-    .main__top-btn--favorites:hover {
+    .main__top-btn--favorites:hover,
+    .main__top-btn--watch-later:hover {
         transform: scale(1.05);
         box-shadow: 0 0 5px 1px rgba(255, 255, 255, 0.3);
     }

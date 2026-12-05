@@ -1,0 +1,260 @@
+/* ==============================================================================
+ * BOCHFLIX — SMOOTH MOBILE NAVIGATION & PAGE TRANSITIONS
+ * ==============================================================================
+ * 1. Чистая чёрная нижняя панель (.aside--mobile) в исходном стиле сайта с плавными
+ *    пружинистыми переходами иконок и откликом нажатия (без стеклянной подложки).
+ * 2. Плавное переключение между страницами:
+ *    - Нативные Cross-Document View Transitions (@view-transition { navigation: auto; })
+ *      в современных браузерах (нижняя панель остаётся закреплённой, контент плавно
+ *      скользит/перекрывается).
+ *    - Универсальный GPU-фоллбэк (.bf-nav-leaving / .bf-nav-entering) для остальных
+ *      браузеров и при переходе между вкладками.
+ * ============================================================================== */
+
+@view-transition {
+    navigation: auto;
+}
+
+/* Базовая плавность для ключевых анимаций смены страниц на всех экранах */
+@keyframes bfContentFadeOut {
+    from {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+    }
+    to {
+        opacity: 0;
+        transform: translate3d(var(--bf-vt-out-x, 0px), var(--bf-vt-out-y, 4px), 0) scale(0.99);
+    }
+}
+
+@keyframes bfContentFadeIn {
+    from {
+        opacity: 0;
+        transform: translate3d(var(--bf-vt-in-x, 0px), var(--bf-vt-in-y, 10px), 0) scale(0.992);
+    }
+    to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+    }
+}
+
+@keyframes bfNavIconPop {
+    0% {
+        transform: translateY(0) scale(0.92);
+    }
+    55% {
+        transform: translateY(-3px) scale(1.18);
+    }
+    100% {
+        transform: translateY(-2px) scale(1.12);
+    }
+}
+
+/* Направления для Cross-Document View Transitions и фоллбэк-анимации */
+html.bf-vt-dir-forward {
+    --bf-vt-out-x: -24px;
+    --bf-vt-out-y: 0px;
+    --bf-vt-in-x: 24px;
+    --bf-vt-in-y: 0px;
+}
+
+html.bf-vt-dir-backward {
+    --bf-vt-out-x: 24px;
+    --bf-vt-out-y: 0px;
+    --bf-vt-in-x: -24px;
+    --bf-vt-in-y: 0px;
+}
+
+html.bf-vt-dir-fade {
+    --bf-vt-out-x: 0px;
+    --bf-vt-out-y: -4px;
+    --bf-vt-in-x: 0px;
+    --bf-vt-in-y: 10px;
+}
+
+::view-transition-old(root) {
+    animation: 210ms cubic-bezier(0.22, 1, 0.36, 1) both bfContentFadeOut;
+}
+
+::view-transition-new(root) {
+    animation: 250ms cubic-bezier(0.22, 1, 0.36, 1) both bfContentFadeIn;
+}
+
+/* Фоллбэк для браузеров без @view-transition */
+html.bf-nav-leaving body > .main,
+html.bf-nav-leaving .header-main-wrapper > .main {
+    opacity: 0;
+    transform: translate3d(var(--bf-vt-out-x, 0px), var(--bf-vt-out-y, 4px), 0);
+    transition: opacity 155ms cubic-bezier(0.4, 0, 0.6, 1),
+                transform 155ms cubic-bezier(0.4, 0, 0.6, 1);
+    pointer-events: none;
+    will-change: opacity, transform;
+}
+
+html.bf-nav-entering body > .main,
+html.bf-nav-entering .header-main-wrapper > .main {
+    animation: bfContentFadeIn 270ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    will-change: opacity, transform;
+}
+
+/* Нативная анимация переключения режимов в каталоге и вкладок библиотеки */
+@keyframes bfPanelSlideIn {
+    from {
+        opacity: 0;
+        transform: translate3d(0, 10px, 0);
+    }
+    to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+    }
+}
+
+.main__view--entering {
+    animation: bfPanelSlideIn 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* ==============================================================================
+ * МОБИЛЬНОЕ НИЖНЕЕ МЕНЮ (.aside--mobile) <= 767px
+ * ============================================================================== */
+@media (max-width: 767px) {
+    .aside--mobile {
+        view-transition-name: bf-mobile-nav;
+        width: 100% !important;
+        height: calc(60px + env(safe-area-inset-bottom, 0px)) !important;
+        padding: 0 6px env(safe-area-inset-bottom, 0px) !important;
+        box-sizing: border-box !important;
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: space-around !important;
+        position: fixed !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        z-index: 103 !important;
+        background-color: rgba(0, 0, 0, 1) !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        touch-action: manipulation;
+        contain: layout style;
+    }
+
+    body > .main,
+    .header-main-wrapper > .main {
+        view-transition-name: bf-page-content;
+    }
+
+    ::view-transition-group(bf-mobile-nav) {
+        animation: none;
+        z-index: 10;
+    }
+
+    ::view-transition-old(bf-mobile-nav),
+    ::view-transition-new(bf-mobile-nav) {
+        animation-duration: 180ms;
+        animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    ::view-transition-old(bf-page-content) {
+        animation: 220ms cubic-bezier(0.22, 1, 0.36, 1) both bfContentFadeOut;
+    }
+
+    ::view-transition-new(bf-page-content) {
+        animation: 270ms cubic-bezier(0.22, 1, 0.36, 1) both bfContentFadeIn;
+    }
+
+    /* Равномерные 5 колонок на всех страницах (исключает горизонтальный сдвиг иконок) */
+    .aside-item--mobile {
+        position: relative;
+        z-index: 1;
+        flex: 1 1 0 !important;
+        min-width: 0 !important;
+        height: 54px;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 5px !important;
+        opacity: 0.5 !important;
+        transform: translateZ(0) scale(1) !important;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+        transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                    transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+    }
+
+    /* Активное состояние: как в исходном макете (scale 1.08 + opacity 1), но с плавной кривой */
+    .aside-item--mobile.is-active {
+        opacity: 1 !important;
+        transform: translateZ(0) scale(1.08) !important;
+    }
+
+    /* Сбрасываем жесткие page-specific scale на элементах без .is-active */
+    .aside__main--mobile:not(.is-active),
+    .aside__catalog--mobile:not(.is-active) {
+        transform: translateZ(0) scale(1) !important;
+    }
+
+    .aside-item--mobile:active,
+    .aside-item--mobile.is-tapping {
+        opacity: 0.9 !important;
+        transform: translateZ(0) scale(0.92) !important;
+        transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.12s ease !important;
+    }
+
+    .aside__icon--mobile {
+        width: 1.65rem !important;
+        height: 1.65rem !important;
+        display: block;
+        object-fit: contain;
+        transform: translateY(0) scale(1);
+        transition: transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1),
+                    filter 0.28s ease !important;
+        will-change: transform;
+    }
+
+    .aside-item--mobile.is-active .aside__icon--mobile {
+        transform: translateY(-1.5px) scale(1.06);
+        filter: drop-shadow(0 2px 6px rgba(255, 255, 255, 0.18));
+    }
+
+    .aside-item--mobile.is-popping .aside__icon--mobile {
+        animation: bfNavIconPop 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .aside__title--mobile {
+        font-size: 0.74rem !important;
+        line-height: 1.05 !important;
+        font-weight: 900 !important;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 100%;
+        padding: 0 2px;
+        transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                    color 0.25s ease !important;
+    }
+
+    .aside-item--mobile.is-active .aside__title--mobile {
+        color: #ffffff;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+        animation: none !important;
+    }
+
+    html.bf-nav-leaving body > .main,
+    html.bf-nav-leaving .header-main-wrapper > .main,
+    html.bf-nav-entering body > .main,
+    html.bf-nav-entering .header-main-wrapper > .main,
+    .main__view--entering,
+    .aside-item--mobile,
+    .aside__icon--mobile,
+    .aside__title--mobile {
+        animation: none !important;
+        transition: none !important;
+    }
+}

@@ -2,18 +2,26 @@
 
 from __future__ import annotations
 
+import ipaddress
 import logging
 import threading
 import time
 from collections import OrderedDict
 from typing import Optional
+from urllib.parse import urlsplit
 
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from .config import get_settings
 from .cookies import ACCESS_COOKIE_NAME
-from .db import get_user_by_uid, is_jti_blacklisted, to_utc_iso, utc_now
+from .db import (
+    get_cached_user_session_version,
+    get_user_by_uid,
+    is_jti_blacklisted,
+    to_utc_iso,
+    utc_now,
+)
 from .security import decode_access_token
 
 logger = logging.getLogger("cinema.auth.dependencies")
@@ -102,6 +110,31 @@ def extract_access_token(
     return None
 
 
+def _is_same_private_lan_origin(request: Request, normalized_origin: str) -> bool:
+    """Разрешает same-origin запрос с приватного LAN/loopback IP, совпадающего с Host (например при смене Wi-Fi IP)."""
+    host_header = (request.headers.get("host") or "").strip().lower()
+    if not host_header:
+        return False
+    try:
+        parsed_origin = urlsplit(normalized_origin)
+        parsed_host = urlsplit(f"{parsed_origin.scheme}://{host_header}")
+    except ValueError:
+        return False
+    if parsed_origin.scheme not in ("http", "https"):
+        return False
+    origin_host = (parsed_origin.hostname or "").lower()
+    req_host = (parsed_host.hostname or "").lower()
+    if not origin_host or origin_host != req_host or parsed_origin.port != parsed_host.port:
+        return False
+    if origin_host == "localhost":
+        return True
+    try:
+        ip_obj = ipaddress.ip_address(origin_host)
+        return ip_obj.is_private or ip_obj.is_loopback
+    except ValueError:
+        return False
+
+
 def verify_csrf_origin(request: Request) -> None:
     """Проверяет заголовок Origin для всех изменяющих (не-GET) запросов."""
     if request.method in ("GET", "HEAD", "OPTIONS"):
@@ -113,7 +146,9 @@ def verify_csrf_origin(request: Request) -> None:
 
     settings = get_settings()
     normalized_origin = origin.strip().rstrip("/")
-    if normalized_origin not in settings.ALLOWED_ORIGINS:
+    if normalized_origin not in settings.ALLOWED_ORIGINS and not _is_same_private_lan_origin(
+        request, normalized_origin
+    ):
         log_auth_error(request, "csrf_failed")
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -167,6 +202,16 @@ async def get_current_uid(
     jti = payload["jti"]
 
     if is_jti_blacklisted(settings, jti):
+        log_auth_error(request, "token_revoked", uid=uid)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={"code": "token_revoked", "message": "Token has been revoked"},
+        )
+
+    token_ver = payload.get("ver", 0)
+    if not isinstance(token_ver, int) or isinstance(token_ver, bool):
+        token_ver = 0
+    if token_ver < get_cached_user_session_version(settings, uid):
         log_auth_error(request, "token_revoked", uid=uid)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

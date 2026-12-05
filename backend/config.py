@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     """Конфигурационные параметры кинохостинга."""
 
     APP_NAME: str = "Bochflix Cinema Backend API"
-    VERSION: str = "1.0.0"
+    VERSION: str = "1.1.2"
     DEBUG: bool = True
 
     # Сервер (0.0.0.0 позволяет слушать как localhost, так и локальную сеть Wi-Fi)

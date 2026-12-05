@@ -59,6 +59,7 @@
     let refreshBlockedUntilManualAuth = false;
     let syncChannel = null;
     let sessionRecoveryAttempts = 0;
+    let lastSessionCheckMs = 0;
     const videoRecoveryControllers = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
 
     function getAuthBaseUrl() {
@@ -175,6 +176,7 @@
         const opts = options || {};
         resetRefreshBackoff();
         authResolved = true;
+        lastSessionCheckMs = Date.now();
         state.authenticated = true;
         state.username = username || state.username;
         state.role = role || state.role;
@@ -904,6 +906,15 @@
                 headerBtn.textContent = isAuth ? '' : 'Войти';
             }
         });
+
+        // На мобильных устройствах вход и регистрация доступны через кнопку профиля в нижнем меню
+        document.querySelectorAll('.bf-mobile-auth-btn').forEach((el) => {
+            if (typeof el.remove === 'function') {
+                el.remove();
+            } else {
+                el.hidden = true;
+            }
+        });
         if (global.BochflixProfileModal && typeof global.BochflixProfileModal.syncNav === 'function') {
             global.BochflixProfileModal.syncNav(authResolved ? getState() : { authenticated: false, username: null, role: null });
         }
@@ -1411,24 +1422,32 @@
                 if (typeof event.stopImmediatePropagation === 'function') {
                     event.stopImmediatePropagation();
                 }
+                const triggerAttr = profileTrigger.getAttribute && profileTrigger.getAttribute('data-auth-trigger');
+                const guestMode = triggerAttr === 'login' ? 'login' : 'register';
                 showAuthPrompt({
-                    mode: state.authenticated ? 'profile' : 'register',
+                    mode: state.authenticated ? 'profile' : guestMode,
                     triggerEl: profileTrigger,
                 });
             }
         }, true);
 
-        // Обновление access cookie при возврате на вкладку, если до истечения меньше 60 секунд и нет активного backoff
+        // Обновление access cookie и проверка отзыва сессии (logout-all) при возврате на вкладку
         document.addEventListener('visibilitychange', () => {
             if (
                 document.visibilityState === 'visible'
                 && state.authenticated
                 && !refreshBlockedUntilManualAuth
                 && Date.now() >= refreshCooldownUntilMs
-                && state.expiresAtMs > 0
             ) {
-                if (state.expiresAtMs - Date.now() < REFRESH_LEAD_SECONDS * 1000) {
+                if (state.expiresAtMs > 0 && state.expiresAtMs - Date.now() < REFRESH_LEAD_SECONDS * 1000) {
+                    lastSessionCheckMs = Date.now();
                     refreshSession().catch(() => {});
+                } else if (Date.now() - lastSessionCheckMs >= 15000) {
+                    lastSessionCheckMs = Date.now();
+                    apiFetch('/auth/me', {
+                        method: 'GET',
+                        headers: { Accept: 'application/json' },
+                    }).catch(() => {});
                 }
             }
         });

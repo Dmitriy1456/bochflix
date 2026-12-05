@@ -126,8 +126,71 @@ if (headerMenuBtn && wrapper) {
         trailerReleaseTimers.set(video, timerId);
     }
 
-    function updateActiveCard() {
+    const isMobileSlider = () => typeof window.matchMedia === 'function'
+        && window.matchMedia('(max-width: 767px)').matches;
+    let lookaheadTimerId = null;
+
+    function promoteSlideImages(card) {
+        if (!card || card.dataset.mediaPromoted === 'true') return;
+        card.dataset.mediaPromoted = 'true';
+        card.querySelectorAll('img.main__item-poster-bg[loading="lazy"], img.main__item-poster-logo[loading="lazy"]').forEach((img) => {
+            img.loading = 'eager';
+            img.setAttribute('loading', 'eager');
+        });
+    }
+
+    // Предзагружаем слайды в окне ±radius вокруг активного (с циклическим переносом и клонами),
+    // чтобы при скролле и автоплее не появлялись пустые баннеры ни на десктопе, ни на мобильном.
+    function promoteSlideWindow(centerIdx, radius) {
+        const cards = [...track.children];
+        if (!cards.length) return;
+        if (!ready || count < 2) {
+            promoteSlideImages(cards[0]);
+            return;
+        }
+        let realCenter = centerIdx;
+        if (realCenter < 1) realCenter = count;
+        else if (realCenter > count) realCenter = 1;
+
+        for (let d = -radius; d <= radius; d += 1) {
+            const wrappedReal = ((realCenter - 1 + d) % count + count) % count + 1;
+            promoteSlideImages(cards[wrappedReal]);
+            if (wrappedReal === count) promoteSlideImages(cards[0]);
+            if (wrappedReal === 1) promoteSlideImages(cards[count + 1]);
+        }
+    }
+
+    function scheduleLookaheadPreload() {
+        if (lookaheadTimerId) {
+            clearTimeout(lookaheadTimerId);
+            lookaheadTimerId = null;
+        }
+        const cards = [...track.children];
+        const activeCard = cards[index] || cards[0];
+        const lookaheadRadius = isMobileSlider() ? 1 : 2;
+        const triggerLookahead = () => {
+            if (lookaheadTimerId) {
+                clearTimeout(lookaheadTimerId);
+                lookaheadTimerId = null;
+            }
+            promoteSlideWindow(index, lookaheadRadius);
+        };
+
+        const activeImg = activeCard ? activeCard.querySelector('img.main__item-poster-bg') : null;
+        if (activeImg && activeImg.complete && activeImg.naturalWidth > 0) {
+            lookaheadTimerId = setTimeout(triggerLookahead, 120);
+        } else {
+            if (activeImg) {
+                activeImg.addEventListener('load', triggerLookahead, { once: true });
+                activeImg.addEventListener('error', triggerLookahead, { once: true });
+            }
+            lookaheadTimerId = setTimeout(triggerLookahead, isMobileSlider() ? 650 : 350);
+        }
+    }
+
+    function updateActiveCard(options) {
         if (!track) return;
+        const opts = options || {};
         const cards = [...track.children];
         cards.forEach((card, i) => {
             const isActive = ready ? (i === index) : true;
@@ -145,14 +208,23 @@ if (headerMenuBtn && wrapper) {
                 }
             }
         });
+        if (opts.deferLookahead) {
+            // Первый рендер: гарантируем немедленную загрузку видимых баннеров (1 на мобиле, 3 на десктопе),
+            // а запасные соседние слайды подгружаем сразу после отрисовки первого слайда.
+            promoteSlideWindow(index, isMobileSlider() ? 0 : 1);
+            scheduleLookaheadPreload();
+        } else {
+            // При переключении слайда сразу прогреваем запас вперёд/назад (±1 на мобиле, ±2 на десктопе).
+            promoteSlideWindow(index, isMobileSlider() ? 1 : 2);
+        }
     }
 
-    function render(animate) {
+    function render(animate, options) {
         if (!first()) return;
         track.style.transition = animate ? '' : 'none';
         track.style.transform = `translate3d(${xFor(index)}px, 0, 0)`;
         if (!animate) void track.offsetWidth;
-        updateActiveCard();
+        updateActiveCard(options);
     }
 
     // Если стоим на клоне, мгновенно переходим на настоящую карточку
@@ -186,6 +258,7 @@ if (headerMenuBtn && wrapper) {
         c.setAttribute('data-clone', '');
         c.setAttribute('aria-hidden', 'true');
         c.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));        // id должны быть уникальными
+        c.querySelectorAll('[fetchpriority]').forEach(el => el.removeAttribute('fetchpriority'));
         c.querySelectorAll('a, button, input, [tabindex]').forEach(el => { el.tabIndex = -1; });
         if (c.matches('a, button')) c.tabIndex = -1;                               // клон не должен ловить фокус
         return c;
@@ -213,7 +286,7 @@ if (headerMenuBtn && wrapper) {
         }
 
         setSize();
-        render(false);
+        render(false, { deferLookahead: true });
         slider.classList.toggle('is-single', count < 2);
         observe();
         restart();
@@ -656,7 +729,7 @@ if (headerMenuBtn && wrapper) {
         requestAnimationFrame(() => {     // правим DOM уже в следующем кадре
             if (dragging || !first()) return;
             setSize();
-            render(false);
+            render(false, { deferLookahead: true });
         });
     }).observe(slider);
 
@@ -687,7 +760,7 @@ tracks.forEach((track) => {
     // 1. Захват мыши
     track.addEventListener('mousedown', (e) => {
         if (e.button !== 0) return; // Реагируем только на левую кнопку мыши
-        if (e.target.closest('.main__card-btn--fav, .main__card-btn--watch')) return;
+        if (e.target.closest('.main__card-btn--fav, .main__card-btn--watch-later, .main__card-btn--watch')) return;
         isDown = true;
         track.classList.add('active');
         startX = e.pageX - track.offsetLeft;
@@ -774,6 +847,14 @@ document.fonts.ready.then(splitCatalogIntoTwoRows);
 
 // Навигация меню (боковое меню <aside>, мобильное меню и шапка)
 (() => {
+    const goPage = (url) => {
+        if (window.BochflixNav && typeof window.BochflixNav.go === 'function') {
+            window.BochflixNav.go(url);
+        } else {
+            window.location.href = url;
+        }
+    };
+
     // 1. Десктопное меню <aside>: раздел «Каталог»
     document.querySelectorAll('.aside__home-item, .aside-item').forEach((item) => {
         const text = item.querySelector('.aside__item-text');
@@ -781,21 +862,21 @@ document.fonts.ready.then(splitCatalogIntoTwoRows);
             item.style.cursor = 'pointer';
             item.addEventListener('click', (e) => {
                 e.preventDefault();
-                window.location.href = 'catalog.html';
+                goPage('catalog.html');
             });
         }
         if (text && (text.textContent.trim().toLowerCase() === 'новое & популярное' || text.textContent.trim().toLowerCase() === 'новое и популярное')) {
             item.style.cursor = 'pointer';
             item.addEventListener('click', (e) => {
                 e.preventDefault();
-                window.location.href = 'catalog.html?genre=popular';
+                goPage('catalog.html?genre=popular');
             });
         }
         if (text && text.textContent.trim().toLowerCase() === 'главная') {
             item.style.cursor = 'pointer';
             item.addEventListener('click', (e) => {
                 e.preventDefault();
-                window.location.href = 'index.html';
+                goPage('index.html');
             });
         }
     });
@@ -805,7 +886,7 @@ document.fonts.ready.then(splitCatalogIntoTwoRows);
         btn.style.cursor = 'pointer';
         btn.addEventListener('click', (e) => {
             e.preventDefault();
-            window.location.href = 'catalog.html';
+            goPage('catalog.html');
         });
     });
 
@@ -813,7 +894,7 @@ document.fonts.ready.then(splitCatalogIntoTwoRows);
         btn.style.cursor = 'pointer';
         btn.addEventListener('click', (e) => {
             e.preventDefault();
-            window.location.href = 'index.html';
+            goPage('index.html');
         });
     });
 
@@ -823,14 +904,14 @@ document.fonts.ready.then(splitCatalogIntoTwoRows);
             item.style.cursor = 'pointer';
             item.addEventListener('click', (e) => {
                 e.preventDefault();
-                window.location.href = 'catalog.html';
+                goPage('catalog.html');
             });
         }
         if (item.textContent.trim().toLowerCase() === 'главная') {
             item.style.cursor = 'pointer';
             item.addEventListener('click', (e) => {
                 e.preventDefault();
-                window.location.href = 'index.html';
+                goPage('index.html');
             });
         }
     });
@@ -840,7 +921,7 @@ document.fonts.ready.then(splitCatalogIntoTwoRows);
     if (popularTitle) {
         popularTitle.style.cursor = 'pointer';
         popularTitle.addEventListener('click', () => {
-            window.location.href = 'catalog.html?genre=popular';
+            goPage('catalog.html?genre=popular');
         });
     }
 })();

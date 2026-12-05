@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, minimum-scale=1.0">
+    <link rel="shortcut icon" href="../IMAGES/my_first.ico" type="image/x-icon">
+    <link rel="preload" href="../FONTS/NAMU-Pro.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="../STYLES/reset.css">
+    <link rel="stylesheet" href="../STYLES/font.css">
+    <link rel="stylesheet" href="../STYLES/library.css?v=6">
+    <link rel="stylesheet" href="../STYLES/dot-wave-bg.css">
+    <link rel="stylesheet" href="../STYLES/auth-modal.css?v=2">
+    <link rel="stylesheet" href="../STYLES/profile-modal.css?v=2">
+    <link rel="stylesheet" href="../STYLES/cookie-banner.css">
+    <link rel="stylesheet" href="../STYLES/mobile-nav-transitions.css?v=2">
+    <title>Избранное — BOCHFLIX</title>
+    <meta name="description" content="Подборка избранных фильмов и сериалов на BOCHFLIX.">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="BOCHFLIX">
+    <meta property="og:locale" content="ru_RU">
+    <meta property="og:title" content="Избранное — BOCHFLIX">
+    <meta property="og:description" content="Подборка избранных фильмов и сериалов на BOCHFLIX.">
+    <meta property="og:image" content="/IMAGES/og/bochflix-share-og.png">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="BOCHFLIX share — Избранное">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Избранное — BOCHFLIX">
+    <meta name="twitter:description" content="Подборка избранных фильмов и сериалов на BOCHFLIX.">
+    <meta name="twitter:image" content="/IMAGES/og/bochflix-share-og.png">
+</head>
+
+<body>
+    <div class="wrapper">
+        <script>
+            try {
+                if (localStorage.getItem('bochflix_aside_collapsed') === 'true') {
+                    document.currentScript.parentElement.classList.add('wrapper--aside-collapsed');
+                }
+            } catch (e) { }
+        </script>
+
+        <aside class="aside">
+            <div class="aside__top">
+                <img src="../IMAGES/logos/kino-logo.png" alt="BOCHFLIX" class="aside__top-logo" loading="lazy">
+                <img src="../IMAGES/icons/arrow.svg" alt="Свернуть меню" class="aside__top-arrow" loading="lazy">
+            </div>
+            <div class="aside__search">
+                <input type="text" class="aside__search-input" placeholder="Поиск..." aria-label="Поиск">
+            </div>
+            <div class="aside__home">
+                <div class="aside__home-title">Навигация</div>
+                <div class="aside__home-item aside-item" data-lib-nav="home">
+                    <img src="../IMAGES/icons/home_line.svg" alt="" class="aside__home-item-img" loading="lazy">
+                    <img src="../IMAGES/icons/home.svg" alt="" class="aside__home-item-img--hover" loading="lazy">
+                    <div class="aside__item-text">Главная</div>
+                </div>
+                <div class="aside__home-item aside-item" data-lib-nav="popular">
+                    <img src="../IMAGES/icons/popular_line.svg" alt="" class="aside__home-item-img" loading="lazy">
+                    <img src="../IMAGES/icons/popular.svg" alt="" class="aside__home-item-img--hover" loading="lazy">
+                    <div class="aside__item-text">Новое & популярное</div>
+                </div>
+                <div class="aside__home-item aside-item" data-lib-nav="catalog">
+                    <img src="../IMAGES/icons/catalog_line.svg" alt="" class="aside__home-item-img" loading="lazy">
+                    <img src="../IMAGES/icons/catalog.svg" alt="" class="aside__home-item-img--hover" loading="lazy">
+                    <div class="aside__item-text">Каталог</div>
+                </div>
+                <div class="aside__home-item aside-item">
+                    <img src="../IMAGES/icons/shorts_line.svg" alt="" class="aside__home-item-img" loading="lazy">
+                    <img src="../IMAGES/icons/shorts.svg" alt="" class="aside__home-item-img--hover" loading="lazy">
+                    <div class="aside__item-text">Кино-shorts</div>
+                </div>
+                <div class="aside__home-item aside-item" data-lib-tab="favorites">
+                    <img src="../IMAGES/icons/favorites_line.svg" alt="" class="aside__home-item-img" loading="lazy">
+                    <img src="../IMAGES/icons/favorites.svg" alt="" class="aside__home-item-img--hover" loading="lazy">
+                    <div class="aside__item-text">Избранное</div>
+                </div>
+            </div>
+            <div class="aside__library">
+                <div class="aside__library-title">Библиотека</div>
+                <div class="aside__library-item aside-item" data-lib-tab="continue">
+                    <img src="../IMAGES/icons/continue-watching_line.svg" alt="" class="aside__library-item-img" loading="lazy">
+                    <img src="../IMAGES/icons/continue-watching.svg" alt="" class="aside__library-item-img--hover" loading="lazy">
+                    <div class="aside__item-text">Продолжить просмотр</div>
+                </div>
+                <div class="aside__library-item aside-item" data-lib-tab="watch-later">
+                    <img src="../IMAGES/icons/watch-later_line.svg" alt="" class="aside__library-item-img" loading="lazy">
+                    <img src="../IMAGES/icons/watch-later.svg" alt="" class="aside__library-item-img--hover" loading="lazy">
+                    <div class="aside__item-text">Смотреть позже</div>
+                </div>
+                <div class="aside__library-item aside-item">
+                    <img src="../IMAGES/icons/account_line.svg" alt="" class="aside__library-item-img" loading="lazy">
+                    <img src="../IMAGES/icons/account.svg" alt="" class="aside__library-item-img--hover" loading="lazy">
+                    <div class="aside__item-text">Мой профиль</div>
+                </div>
+            </div>
+        </aside>
+
+        <aside class="aside--mobile">
+            <div class="aside__main--mobile aside-item--mobile" data-lib-nav="home">
+                <img src="../IMAGES/icons/home_line.svg" alt="Главная" class="aside__icon--mobile">
+                <div class="aside__title--mobile">Главная</div>
+            </div>
+            <div class="aside__catalog--mobile aside-item--mobile" data-lib-nav="catalog">
+                <img src="../IMAGES/icons/catalog_line.svg" alt="Каталог" class="aside__icon--mobile">
+                <div class="aside__title--mobile">Каталог</div>
+            </div>
+            <div class="aside__shorts--mobile aside-item--mobile">
+                <img src="../IMAGES/icons/shorts_line.svg" alt="Shorts" class="aside__icon--mobile">
+                <div class="aside__title--mobile">Shorts</div>
+            </div>
+            <div class="aside__favorires--mobile aside-item--mobile is-active" data-lib-tab="favorites">
+                <img src="../IMAGES/icons/favorites.svg" alt="Избранное" class="aside__icon--mobile" id="mobile-nav-favorites-icon">
+                <div class="aside__title--mobile">Избранное</div>
+            </div>
+            <div class="aside__profile--mobile aside-item--mobile">
+                <img src="../IMAGES/icons/account_line.svg" alt="Профиль" class="aside__icon--mobile">
+                <div class="aside__title--mobile">Профиль</div>
+            </div>
+        </aside>
+
+        <div class="header-main-wrapper">
+            <header class="header">
+                <div class="header__left">
+                    <img src="../IMAGES/icons/aside-icon.svg" alt="Открыть меню" class="header__left-button" id="btn-open-aside">
+                    <a href="index.html"><img src="../IMAGES/logos/kino-logo.png" alt="BOCHFLIX" class="header__left-logo"></a>
+                </div>
+                <div class="header__center">
+                    <div class="header__center-item" data-lib-nav="home">Главная</div>
+                    <div class="header__center-item" data-lib-nav="catalog">Каталог</div>
+                    <div class="header__center-item is-active" data-lib-tab="favorites">Избранное</div>
+                    <div class="header__center-item">Кино-shorts</div>
+                    <img src="../IMAGES/icons/lupa_w.svg" alt="Поиск" class="header__center-item-img">
+                </div>
+                <div class="header__right">
+                    <div class="header__right-button is-auth-pending" aria-live="polite"></div>
+                    <div class="header__right-profile">
+                        <img src="../IMAGES/icons/account_line.svg" alt="Профиль" class="header__right-img">
+                    </div>
+                </div>
+                <div class="header__left--mobile">
+                    <a href="index.html"><img src="../IMAGES/logos/kino-logo.png" alt="BOCHFLIX" class="header__left-logo--mobile"></a>
+                </div>
+                <div class="header__right--mobile">
+                    <div class="header__right-title--mobile">Избранное</div>
+                </div>
+            </header>
+
+            <main class="main library-main">
+                <div class="library-tabs" id="library-tabs" role="tablist" aria-label="Разделы библиотеки">
+                    <button type="button" class="library-tab" data-tab="continue" role="tab" aria-selected="false">Продолжить</button>
+                    <button type="button" class="library-tab is-active" data-tab="favorites" role="tab" aria-selected="true">Избранное</button>
+                    <button type="button" class="library-tab" data-tab="watch-later" role="tab" aria-selected="false">Смотреть позже</button>
+                    <button type="button" class="library-tab" data-tab="history" role="tab" aria-selected="false">История</button>
+                </div>
+
+                <div class="library-guest-state" id="library-guest-state" hidden>
+                    <h1 class="library-guest-title">Войдите в аккаунт BOCHFLIX</h1>
+                    <p class="library-guest-subtitle">История просмотра, избранное и список «Смотреть позже» сохраняются на сервере и синхронизируются между устройствами.</p>
+                    <button type="button" class="library-action-btn library-action-btn--primary" id="btn-library-login">Войти в аккаунт</button>
+                </div>
+
+                <div class="library-sections library-sections--single" id="library-sections">
+                    <section class="main__standart-card library-section" id="section-continue" data-section="continue" hidden>
+                        <div class="library-section__header">
+                            <div class="main__standart-card--title">
+                                <span class="main__standart-card--title-text">Продолжить просмотр</span>
+                            </div>
+                        </div>
+                        <div class="main__standart-card--track library-cards-container" id="grid-continue"></div>
+                        <div class="library-section__footer" id="footer-continue"></div>
+                    </section>
+
+                    <section class="main__standart-card library-section" id="section-favorites" data-section="favorites" hidden>
+                        <div class="library-section__header">
+                            <div class="main__standart-card--title">
+                                <span class="main__standart-card--title-text" id="favorites-section-title">Избранное</span>
+                            </div>
+                            <span class="library-readonly-badge" id="public-readonly-badge" hidden>Только просмотр</span>
+                        </div>
+                        <div class="library-share-slot" id="favorites-share-slot"></div>
+                        <div class="main__standart-card--track library-cards-container" id="grid-favorites"></div>
+                        <div class="library-section__footer" id="footer-favorites"></div>
+                    </section>
+
+                    <section class="main__standart-card library-section" id="section-watch-later" data-section="watch-later" hidden>
+                        <div class="library-section__header">
+                            <div class="main__standart-card--title">
+                                <span class="main__standart-card--title-text">Смотреть позже</span>
+                            </div>
+                        </div>
+                        <div class="main__standart-card--track library-cards-container" id="grid-watch-later"></div>
+                        <div class="library-section__footer" id="footer-watch-later"></div>
+                    </section>
+
+                    <section class="main__standart-card library-section" id="section-history" data-section="history" hidden>
+                        <div class="library-section__header">
+                            <div class="main__standart-card--title">
+                                <span class="main__standart-card--title-text">История просмотра</span>
+                            </div>
+                            <button type="button" class="library-action-btn library-action-btn--danger" id="btn-clear-history" hidden>Очистить</button>
+                        </div>
+                        <div class="main__standart-card--track library-cards-container" id="grid-history"></div>
+                        <div class="library-section__footer" id="footer-history"></div>
+                    </section>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script defer src="../JS/auth-client.js"></script>
+    <script defer src="../JS/mobile-nav-transitions.js?v=5"></script>
+    <script defer src="../JS/user-data.js?v=2"></script>
+    <script defer src="../JS/auth-modal.js?v=2"></script>
+    <script defer src="../JS/profile-modal.js?v=2"></script>
+    <script defer src="../JS/cookie-banner.js"></script>
+    <script defer src="../JS/dot-wave-bg.js"></script>
+    <script defer src="../JS/library.js?v=10"></script>
+</body>
+
+</html>
