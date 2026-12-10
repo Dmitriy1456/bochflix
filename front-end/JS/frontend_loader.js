@@ -30,7 +30,9 @@ const SELECTORS = {
     // Плитки каталога (между баннерами и Новым/Популярным)
     CATALOG_TRACK: '.main__catalog-track',
 
-    // Блок "Новое и популярное"
+    // Блок "Новое и популярное" / "Для вас"
+    POPULAR_SECTION: '.main__new-popular',
+    CARD_TITLE: '.main__standart-card--title',
     POPULAR_TRACK: '.main__new-popular .main__standart-card--track',
 
     // Секция пользовательских категорий
@@ -138,6 +140,7 @@ async function apiFetch(endpoint) {
     try {
         const response = await fetch(url, {
             method: 'GET',
+            credentials: 'include',
             headers: { 'Accept': 'application/json' },
             signal: controller.signal,
         });
@@ -471,18 +474,150 @@ function createSliderElement(banner, index = 0, totalCount = 1) {
     return card;
 }
 
+function isUserAuthenticated() {
+    return Boolean(
+        window.BochflixAuth
+        && typeof window.BochflixAuth.isAuthenticated === 'function'
+        && window.BochflixAuth.isAuthenticated()
+    );
+}
+
+function waitForAuthReady(timeoutMs = 2500) {
+    if (!window.BochflixAuth || typeof window.BochflixAuth.init !== 'function') {
+        return Promise.resolve();
+    }
+    let timer = null;
+    return Promise.race([
+        Promise.resolve(window.BochflixAuth.init()).catch(() => {}),
+        new Promise((resolve) => {
+            timer = setTimeout(resolve, timeoutMs);
+        }),
+    ]).finally(() => {
+        if (timer !== null) clearTimeout(timer);
+    });
+}
+
+function orderItemsByRecommendation(pool, rec) {
+    if (!Array.isArray(pool) || pool.length === 0 || !rec) return pool || [];
+    const byId = new Map();
+    const byPnr = new Map();
+    pool.forEach((item) => {
+        if (!item) return;
+        if (item.id != null) byId.set(Number(item.id), item);
+        if (item.pnr) byPnr.set(String(item.pnr).trim().toUpperCase(), item);
+    });
+
+    const ordered = [];
+    const seen = new Set();
+    const pushIfNew = (item) => {
+        if (!item) return;
+        const key = item.id != null ? `id:${item.id}` : `pnr:${String(item.pnr || '').toUpperCase()}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        ordered.push(item);
+    };
+
+    if (Array.isArray(rec.ids) && rec.ids.length > 0) {
+        rec.ids.forEach((id) => pushIfNew(byId.get(Number(id))));
+    } else if (Array.isArray(rec.pnrs) && rec.pnrs.length > 0) {
+        rec.pnrs.forEach((pnr) => pushIfNew(byPnr.get(String(pnr).trim().toUpperCase())));
+    } else if (Array.isArray(rec.items) && rec.items.length > 0) {
+        rec.items.forEach((entry) => {
+            if (!entry) return;
+            const found = entry.id != null
+                ? byId.get(Number(entry.id))
+                : (entry.pnr ? byPnr.get(String(entry.pnr).trim().toUpperCase()) : null);
+            pushIfNew(found);
+        });
+    }
+    return ordered;
+}
+
+async function resolveMoviesByRecommendation(rec, limit = 10) {
+    const wantedIds = Array.isArray(rec && rec.ids) ? rec.ids.slice(0, limit).map(Number).filter(Boolean) : [];
+    const wantedPnrs = Array.isArray(rec && rec.pnrs)
+        ? rec.pnrs.slice(0, limit).map((p) => String(p || '').trim().toUpperCase()).filter(Boolean)
+        : [];
+    if (wantedIds.length === 0 && wantedPnrs.length === 0) return [];
+
+    let catalogPool = [];
+    try {
+        const fetched = await apiFetch(`${API_CONFIG.MOVIES_ENDPOINT}?limit=50`);
+        if (Array.isArray(fetched)) catalogPool = fetched;
+    } catch (_) {}
+
+    const byId = new Map();
+    const byPnr = new Map();
+    catalogPool.forEach((m) => {
+        if (!m) return;
+        if (m.id != null) byId.set(Number(m.id), m);
+        if (m.pnr) byPnr.set(String(m.pnr).trim().toUpperCase(), m);
+    });
+
+    // Если какой-то рекомендованный ID не попал в первые 50, дозагружаем точечно
+    const missingIdents = wantedIds.length > 0
+        ? wantedIds.filter((id) => !byId.has(id))
+        : wantedPnrs.filter((pnr) => !byPnr.has(pnr));
+
+    if (missingIdents.length > 0) {
+        const extras = await Promise.allSettled(
+            missingIdents.slice(0, limit).map((ident) => apiFetch(`${API_CONFIG.MOVIES_ENDPOINT}/${encodeURIComponent(ident)}`))
+        );
+        extras.forEach((res) => {
+            if (res.status === 'fulfilled' && res.value) {
+                catalogPool.push(res.value);
+            }
+        });
+    }
+
+    return orderItemsByRecommendation(catalogPool, rec).slice(0, limit);
+}
+
 async function loadAndRenderBanners() {
     const sliderTrack = document.querySelector(SELECTORS.SLIDER_TRACK);
     if (!sliderTrack) return;
+    const sliderContainer = document.querySelector(SELECTORS.SLIDER_CONTAINER);
 
     try {
-        const banners = await apiFetch(API_CONFIG.BANNERS_ENDPOINT);
-        if (!Array.isArray(banners) || banners.length === 0) return;
+        const rawBanners = await apiFetch(`${API_CONFIG.BANNERS_ENDPOINT}?limit=20`);
+        if (!Array.isArray(rawBanners) || rawBanners.length === 0) return;
+
+        let banners = rawBanners.slice(0, 10);
+        let recMode = 'guest';
+        let recStrategy = 'cold_start';
+
+        // Для авторизованного пользователя отправляем POST /api/recommendations/hero-banners за ID/PNR
+        if (
+            isUserAuthenticated()
+            && window.BochflixRecTracker
+            && typeof window.BochflixRecTracker.fetchHeroBanners === 'function'
+        ) {
+            try {
+                const candidateIds = rawBanners.map((b) => Number(b.id)).filter((id) => Number.isInteger(id) && id > 0);
+                const rec = await window.BochflixRecTracker.fetchHeroBanners({
+                    limit: 10,
+                    candidate_ids: candidateIds,
+                });
+                const ordered = orderItemsByRecommendation(rawBanners, rec);
+                if (ordered.length > 0) {
+                    banners = ordered.slice(0, 10);
+                    recMode = rec.profile_type || 'user';
+                    recStrategy = rec.strategy || 'personal';
+                }
+            } catch (recErr) {
+                console.warn('[Bochflix Loader] Fallback Hero Banner (POST /hero-banners):', recErr.message);
+            }
+        }
+
+        if (sliderContainer) {
+            sliderContainer.setAttribute('data-rec-mode', recMode);
+            sliderContainer.setAttribute('data-rec-strategy', recStrategy);
+        }
 
         const newElements = banners.map((banner, idx) => createSliderElement(banner, idx, banners.length));
         sliderTrack.replaceChildren(...newElements);
         window.dispatchEvent(new Event('resize'));
-        console.log(`[Bochflix Loader] Отрисовано баннеров в слайдере: ${newElements.length}`);
+        console.log(`[Bochflix Loader] Отрисовано баннеров в слайдере: ${newElements.length} (mode=${recMode}, strategy=${recStrategy})`);
     } catch (err) {
         console.error('[Bochflix Loader] Ошибка при загрузке баннеров:', err);
         throw err;
@@ -734,43 +869,79 @@ function createMovieCardElement(movie, parentTrack) {
 // 6. СЕКЦИЯ "НОВОЕ И ПОПУЛЯРНОЕ" (<section class="main__new-popular">)
 // ==============================================================================
 
+function updatePopularSectionHeading(titleText) {
+    const popularSection = document.querySelector(SELECTORS.POPULAR_SECTION);
+    if (!popularSection) return;
+    const popularTitle = popularSection.querySelector(SELECTORS.CARD_TITLE);
+    if (!popularTitle) return;
+
+    popularTitle.style.cursor = 'pointer';
+    const textSpan = popularTitle.querySelector('.main__standart-card--title-text');
+    if (textSpan) {
+        textSpan.textContent = titleText;
+    } else {
+        popularTitle.innerHTML = `
+            <span class="main__standart-card--title-text">${escapeHtml(titleText)}</span>
+            <img src="../IMAGES/icons/arrow-link_icon.svg" alt="Перейти" class="main__standart-card--arrow">
+        `;
+    }
+    popularTitle.onclick = () => {
+        window.location.href = 'catalog.html?genre=popular';
+    };
+}
+
 async function loadAndRenderPopularMovies() {
     const popularTrack = document.querySelector(SELECTORS.POPULAR_TRACK);
     if (!popularTrack) return;
-
-    // Настраиваем заголовок секции «Новое и популярное» со стрелочкой и прямым переходом в каталог
     const popularSection = document.querySelector(SELECTORS.POPULAR_SECTION);
-    if (popularSection) {
-        const popularTitle = popularSection.querySelector(SELECTORS.CARD_TITLE);
-        if (popularTitle) {
-            popularTitle.style.cursor = 'pointer';
-            if (!popularTitle.querySelector('.main__standart-card--arrow')) {
-                const currentText = popularTitle.textContent.trim() || 'Новое и популярное';
-                popularTitle.innerHTML = `
-                    <span class="main__standart-card--title-text">${escapeHtml(currentText)}</span>
-                    <img src="../IMAGES/icons/arrow-link_icon.svg" alt="Перейти" class="main__standart-card--arrow">
-                `;
-            }
-            popularTitle.onclick = () => {
-                window.location.href = 'catalog.html?genre=popular';
-            };
-        }
-    }
+
+    let sectionTitle = 'Новое и популярное';
+    let recMode = 'guest';
+    let recStrategy = 'cold_start';
 
     try {
         let movies = [];
-        try {
-            movies = await apiFetch(API_CONFIG.POPULAR_ENDPOINT);
-        } catch (e) {
-            if (e && (e.status === 429 || e.status >= 500 || !e.status)) {
-                throw e;
+
+        // Для авторизованного пользователя отправляем POST /api/recommendations/for-you за ID/PNR
+        if (
+            isUserAuthenticated()
+            && window.BochflixRecTracker
+            && typeof window.BochflixRecTracker.fetchForYou === 'function'
+        ) {
+            try {
+                const rec = await window.BochflixRecTracker.fetchForYou({ limit: 10 });
+                const resolved = await resolveMoviesByRecommendation(rec, 10);
+                if (resolved.length > 0) {
+                    movies = resolved;
+                    sectionTitle = rec.section_title || 'Для вас';
+                    recMode = rec.profile_type || 'user';
+                    recStrategy = rec.strategy || 'personal';
+                }
+            } catch (recErr) {
+                console.warn('[Bochflix Loader] Fallback «Для вас» (POST /for-you):', recErr.message);
             }
-            movies = [];
+        }
+
+        if (!Array.isArray(movies) || movies.length === 0) {
+            try {
+                movies = await apiFetch(API_CONFIG.POPULAR_ENDPOINT);
+            } catch (e) {
+                if (e && (e.status === 429 || e.status >= 500 || !e.status)) {
+                    throw e;
+                }
+                movies = [];
+            }
         }
 
         // Если с флагом is_popular фильмов пока нет, берем свежие из общего каталога
         if (!Array.isArray(movies) || movies.length === 0) {
             movies = await apiFetch(`${API_CONFIG.MOVIES_ENDPOINT}?limit=12`);
+        }
+
+        updatePopularSectionHeading(sectionTitle);
+        if (popularSection) {
+            popularSection.setAttribute('data-rec-mode', recMode);
+            popularSection.setAttribute('data-rec-strategy', recStrategy);
         }
 
         if (Array.isArray(movies) && movies.length > 0) {
@@ -779,7 +950,7 @@ async function loadAndRenderPopularMovies() {
             const cardElements = limitedMovies.map(movie => createMovieCardElement(movie, popularTrack));
             popularTrack.replaceChildren(...cardElements);
             enableTrackDrag(popularTrack);
-            console.log(`[Bochflix Loader] Отрисовано фильмов в 'Новое и популярное': ${cardElements.length}`);
+            console.log(`[Bochflix Loader] Отрисовано фильмов в '${sectionTitle}': ${cardElements.length} (mode=${recMode}, strategy=${recStrategy})`);
         }
     } catch (err) {
         console.error('[Bochflix Loader] Ошибка при загрузке секции Новое и популярное:', err);
@@ -1047,13 +1218,40 @@ async function initBochflixLoader() {
         return;
     }
 
-    // 3. Загружаем баннеры, плитки каталога и популярные фильмы
+    // 3. Дожидаемся определения статуса авторизации (с таймаутом), чтобы сразу выбрать гостевой или персональный режим
+    await waitForAuthReady(2500);
+    let lastRenderedAuth = isUserAuthenticated();
+
+    // Подключаем этап C: отслеживание кликов по кнопкам Hero Banner
+    if (window.BochflixRecTracker && typeof window.BochflixRecTracker.bindBannerClicks === 'function') {
+        window.BochflixRecTracker.bindBannerClicks();
+    }
+
+    // 4. Загружаем баннеры, плитки каталога и популярные/персональные фильмы
     try {
         const results = await Promise.allSettled([
             loadAndRenderBanners(),
             loadAndRenderCatalogTiles(),
             loadAndRenderPopularMovies(),
         ]);
+
+        // Перерисовываем Hero Banner и «Новое и популярное» / «Для вас» при входе или выходе из аккаунта
+        if (!window.__bochflixRecAuthBound) {
+            window.__bochflixRecAuthBound = true;
+            document.addEventListener('bochflix:auth-change', (ev) => {
+                const nowAuth = Boolean(ev && ev.detail && ev.detail.authenticated);
+                if (nowAuth === lastRenderedAuth) return;
+                lastRenderedAuth = nowAuth;
+                Promise.allSettled([
+                    loadAndRenderBanners(),
+                    loadAndRenderPopularMovies(),
+                ]).then(() => {
+                    if (window.BochflixUserData && typeof window.BochflixUserData.syncAllButtons === 'function') {
+                        window.BochflixUserData.syncAllButtons();
+                    }
+                });
+            });
+        }
 
         // Проверяем: если любой запрос завершился с ответом 400-й серии (HTTP 4xx):
         const has4xx = results.some(r => r.status === 'rejected' && r.reason && (r.reason.is4xx || (r.reason.status >= 400 && r.reason.status < 500)));

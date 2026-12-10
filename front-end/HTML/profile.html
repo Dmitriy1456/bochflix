@@ -1,0 +1,1313 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, minimum-scale=1.0">
+    <link rel="shortcut icon" href="../IMAGES/my_first.ico" type="image/x-icon">
+    <link rel="preload" href="../FONTS/NAMU-Pro.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="../STYLES/reset.css">
+    <link rel="stylesheet" href="../STYLES/font.css">
+    <link rel="stylesheet" href="../STYLES/profile.css?v=7">
+    <link rel="stylesheet" href="../STYLES/dot-wave-bg.css">
+    <link rel="stylesheet" href="../STYLES/auth-modal.css?v=2">
+    <link rel="stylesheet" href="../STYLES/profile-modal.css?v=3">
+    <link rel="stylesheet" href="../STYLES/cookie-banner.css">
+    <link rel="stylesheet" href="../STYLES/mobile-nav-transitions.css?v=2">
+    <link rel="stylesheet" href="../STYLES/header-search.css?v=9">
+    <title>Мой профиль — BOCHFLIX</title>
+    <meta name="description" content="Личный профиль BOCHFLIX ID и управление контентом.">
+</head>
+
+<body>
+    <div class="wrapper">
+        <script>
+            try {
+                if (localStorage.getItem('bochflix_aside_collapsed') === 'true') {
+                    document.currentScript.parentElement.classList.add('wrapper--aside-collapsed');
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- БОКОВАЯ ПАНЕЛЬ -->
+        <aside class="aside">
+            <div class="aside__top">
+                <a href="index.html" class="aside__top-logo-link" aria-label="BOCHFLIX — На главную">
+                    <img src="../IMAGES/logos/kino-logo.png" alt="BOCHFLIX" class="aside__top-logo" loading="lazy">
+                </a>
+                <img src="../IMAGES/icons/arrow.svg" alt="Свернуть меню" class="aside__top-arrow" id="btn-close-aside" loading="lazy">
+            </div>
+            <div class="aside__search">
+                <input type="text" class="aside__search-input" placeholder="Поиск..." aria-label="Поиск фильмов и сериалов">
+            </div>
+            <div class="aside__home">
+                <div class="aside__home-title">Навигация</div>
+                <a href="index.html" class="aside__home-item aside-item">
+                    <img src="../IMAGES/icons/home_line.svg" alt="" class="aside__home-item-img" loading="lazy">
+                    <img src="../IMAGES/icons/home.svg" alt="" class="aside__home-item-img--hover" loading="lazy">
+                    <div class="aside__item-text">Главная</div>
+                </a>
+                <a href="catalog.html?category=popular" class="aside__home-item aside-item">
+                    <img src="../IMAGES/icons/popular_line.svg" alt="" class="aside__home-item-img" loading="lazy">
+                    <img src="../IMAGES/icons/popular.svg" alt="" class="aside__home-item-img--hover" loading="lazy">
+                    <div class="aside__item-text">Новое &amp; популярное</div>
+                </a>
+                <a href="catalog.html" class="aside__home-item aside-item">
+                    <img src="../IMAGES/icons/catalog_line.svg" alt="" class="aside__home-item-img" loading="lazy">
+                    <img src="../IMAGES/icons/catalog.svg" alt="" class="aside__home-item-img--hover" loading="lazy">
+                    <div class="aside__item-text">Каталог</div>
+                </a>
+                <a href="shorts.html" class="aside__home-item aside-item">
+                    <img src="../IMAGES/icons/shorts_line.svg" alt="" class="aside__home-item-img" loading="lazy">
+                    <img src="../IMAGES/icons/shorts.svg" alt="" class="aside__home-item-img--hover" loading="lazy">
+                    <div class="aside__item-text">Кино-shorts</div>
+                </a>
+                <a href="library.html?tab=favorites" class="aside__home-item aside-item">
+                    <img src="../IMAGES/icons/favorites_line.svg" alt="" class="aside__home-item-img" loading="lazy">
+                    <img src="../IMAGES/icons/favorites.svg" alt="" class="aside__home-item-img--hover" loading="lazy">
+                    <div class="aside__item-text">Избранное</div>
+                </a>
+            </div>
+            <div class="aside__library">
+                <div class="aside__library-title">Библиотека</div>
+                <a href="library.html?tab=continue" class="aside__library-item aside-item">
+                    <img src="../IMAGES/icons/continue-watching_line.svg" alt="" class="aside__library-item-img" loading="lazy">
+                    <img src="../IMAGES/icons/continue-watching.svg" alt="" class="aside__library-item-img--hover" loading="lazy">
+                    <div class="aside__item-text">Продолжить просмотр</div>
+                </a>
+                <a href="library.html?tab=watch-later" class="aside__library-item aside-item">
+                    <img src="../IMAGES/icons/watch-later_line.svg" alt="" class="aside__library-item-img" loading="lazy">
+                    <img src="../IMAGES/icons/watch-later.svg" alt="" class="aside__library-item-img--hover" loading="lazy">
+                    <div class="aside__item-text">Смотреть позже</div>
+                </a>
+                <div class="aside__library-item aside-item is-active" data-profile-page-self="true">
+                    <img src="../IMAGES/icons/account_line.svg" alt="" class="aside__library-item-img" loading="lazy">
+                    <img src="../IMAGES/icons/account.svg" alt="" class="aside__library-item-img--hover" loading="lazy">
+                    <div class="aside__item-text">Мой профиль</div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- НИЖНЯЯ МОБИЛЬНАЯ НАВИГАЦИЯ -->
+        <aside class="aside--mobile">
+            <a href="index.html" class="aside__main--mobile aside-item--mobile">
+                <img src="../IMAGES/icons/home_line.svg" alt="Главная" class="aside__icon--mobile">
+                <div class="aside__title--mobile">Главная</div>
+            </a>
+            <a href="catalog.html" class="aside__catalog--mobile aside-item--mobile">
+                <img src="../IMAGES/icons/catalog_line.svg" alt="Каталог" class="aside__icon--mobile">
+                <div class="aside__title--mobile">Каталог</div>
+            </a>
+            <a href="shorts.html" class="aside__shorts--mobile aside-item--mobile">
+                <img src="../IMAGES/icons/shorts_line.svg" alt="Shorts" class="aside__icon--mobile">
+                <div class="aside__title--mobile">Shorts</div>
+            </a>
+            <a href="library.html?tab=favorites" class="aside__favorires--mobile aside-item--mobile">
+                <img src="../IMAGES/icons/favorites_line.svg" alt="Избранное" class="aside__icon--mobile">
+                <div class="aside__title--mobile">Избранное</div>
+            </a>
+            <div class="aside__profile--mobile aside-item--mobile is-active" data-profile-page-self="true">
+                <img src="../IMAGES/icons/account.svg" alt="Профиль" class="aside__icon--mobile">
+                <div class="aside__title--mobile">Профиль</div>
+            </div>
+        </aside>
+
+        <div class="header-main-wrapper">
+            <!-- ВЕРХНЯЯ ШАПКА (ПЛАВНО СКРЫВАЕТСЯ ПРИ СКРОЛЛЕ ВНИЗ НА ПК И ТЕЛЕФОНЕ) -->
+            <header class="header">
+                <div class="header__left">
+                    <img src="../IMAGES/icons/aside-icon.svg" alt="Открыть меню" class="header__left-button" id="btn-open-aside">
+                    <a href="index.html"><img src="../IMAGES/logos/kino-logo.png" alt="BOCHFLIX" class="header__left-logo"></a>
+                </div>
+                <div class="header__center">
+                    <a href="index.html" class="header__center-item">Главная</a>
+                    <a href="catalog.html" class="header__center-item">Каталог</a>
+                    <a href="library.html?tab=favorites" class="header__center-item">Избранное</a>
+                    <a href="shorts.html" class="header__center-item">Кино-shorts</a>
+                    <img src="../IMAGES/icons/lupa_w.svg" alt="Поиск" class="header__center-item-img">
+                </div>
+                <div class="header__right">
+                    <div class="header__right-button is-auth-pending" aria-live="polite"></div>
+                    <div class="header__right-profile" data-profile-page-self="true">
+                        <img src="../IMAGES/icons/account_line.svg" alt="Профиль" class="header__right-img">
+                    </div>
+                </div>
+                <div class="header__left--mobile">
+                    <a href="index.html"><img src="../IMAGES/logos/kino-logo.png" alt="BOCHFLIX" class="header__left-logo--mobile"></a>
+                </div>
+                <div class="header__right--mobile">
+                    <img src="../IMAGES/icons/lupa_w.svg" alt="Поиск" class="header__right-icon--mobile" id="header-search--mobile">
+                </div>
+            </header>
+
+            <!-- ОСНОВНАЯ ОБЛАСТЬ -->
+            <main class="main profile-main" id="profileMain">
+
+                <!-- КОМПАКТНАЯ ШАПКА ПРОФИЛЯ -->
+                <section class="bf-profile-hero" aria-label="Профиль BOCHFLIX">
+                    <div class="bf-profile-hero__main">
+                        <div class="bf-profile-hero__avatar-col">
+                            <div class="bf-profile-hero__avatar" id="heroAvatar" aria-hidden="true">
+                                <span class="bf-profile-hero__letters" id="heroAvatarLetters">ID</span>
+                            </div>
+                            <span class="bf-profile-hero__online" title="Сессия активна" aria-label="Сессия активна"></span>
+                        </div>
+
+                        <div class="bf-profile-hero__identity">
+                            <div class="bf-profile-hero__status-row">
+                                <span class="bf-role-badge" id="heroRoleBadge">
+                                    <span id="heroRoleText">Пользователь</span>
+                                </span>
+                                <span class="bf-admin-timer" id="heroAdminTimer" hidden title="Оставшееся время админ-сессии"></span>
+                            </div>
+
+                            <h1 class="bf-profile-hero__name" id="heroUsername">Пользователь</h1>
+                        </div>
+
+                        <div class="bf-profile-hero__actions">
+                            <button type="button" class="bf-btn bf-btn--primary" id="btnOpenAdminElevate" hidden>
+                                <span>Админ-панель</span>
+                            </button>
+                            <button type="button" class="bf-btn bf-btn--ghost" id="btnExitAdminSession" hidden>
+                                <span>Выйти из админки</span>
+                            </button>
+                            <button type="button" class="bf-btn bf-btn--secondary" id="btnOpenChangePassword">
+                                <span>Сменить пароль</span>
+                            </button>
+                            <button type="button" class="bf-btn bf-btn--ghost" id="btnProfileLogout">
+                                <span>Выйти</span>
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ВСТРОЕННАЯ НАВИГАЦИЯ РАЗДЕЛОВ (СКРЫТА ДЛЯ ОБЫЧНЫХ ПОЛЬЗОВАТЕЛЕЙ, ПОКАЗАНА ТОЛЬКО ADMIN) -->
+                <nav class="bf-tabs-inline" id="workspaceTabs" role="tablist" aria-label="Разделы управления" data-admin-only hidden>
+                    <button type="button" class="bf-tab" role="tab" data-tab="overview" aria-selected="false">
+                        <span>Профиль</span>
+                    </button>
+                    <button type="button" class="bf-tab is-active" role="tab" data-tab="admin-movies" aria-selected="true">
+                        <span>Фильмы и сериалы</span>
+                    </button>
+                    <button type="button" class="bf-tab" role="tab" data-tab="admin-categories" aria-selected="false">
+                        <span>Категории</span>
+                    </button>
+                    <button type="button" class="bf-tab" role="tab" data-tab="admin-shorts" aria-selected="false">
+                        <span>Кино-Shorts</span>
+                    </button>
+                    <button type="button" class="bf-tab" role="tab" data-tab="admin-system" aria-selected="false">
+                        <span>Ошибки и хранилище</span>
+                    </button>
+                </nav>
+
+                <!-- ====================================================================== -->
+                <!-- РАЗДЕЛ 1: ПРОФИЛЬ ПОЛЬЗОВАТЕЛЯ (МИНИМАЛИСТИЧНЫЙ)                       -->
+                <!-- ====================================================================== -->
+                <section class="bf-panel" id="panel-overview" data-panel="overview" role="tabpanel" hidden>
+                    <div class="bf-overview-grid">
+                        <!-- Оформление аватара -->
+                        <article class="bf-card">
+                            <div class="bf-card__head">
+                                <div>
+                                    <h2 class="bf-card__title">Оформление BOCHFLIX ID</h2>
+                                    <p class="bf-card__sub">Фон аватара синхронизируется с шапкой и боковым меню.</p>
+                                </div>
+                                <button type="button" class="bf-chip-btn" id="btnProfileRandomBg">Случайный</button>
+                            </div>
+                            <div class="bf-swatches-grid" id="profilePageSwatches"></div>
+                        </article>
+
+                        <!-- Безопасность и устройства -->
+                        <article class="bf-card">
+                            <div class="bf-card__head">
+                                <div>
+                                    <h2 class="bf-card__title">Безопасность и сессии</h2>
+                                    <p class="bf-card__sub">Управление паролем и активными устройствами.</p>
+                                </div>
+                                <span class="bf-badge bf-badge--ok">JWT Active</span>
+                            </div>
+                            <div class="bf-security-list">
+                                <div class="bf-security-row">
+                                    <div>
+                                        <div class="bf-security-row__title">Пароль учётной записи</div>
+                                        <div class="bf-security-row__meta">Минимум 8 символов · Argon2id</div>
+                                    </div>
+                                    <button type="button" class="bf-btn bf-btn--secondary bf-btn--sm" id="btnSecurityChangePass">Изменить</button>
+                                </div>
+                                <div class="bf-security-row">
+                                    <div>
+                                        <div class="bf-security-row__title">Завершить все устройства</div>
+                                        <div class="bf-security-row__meta">Отзывает активные токены на всех устройствах</div>
+                                    </div>
+                                    <button type="button" class="bf-btn bf-btn--danger bf-btn--sm" id="btnProfileLogoutAll">Выйти везде</button>
+                                </div>
+                            </div>
+                        </article>
+                    </div>
+                </section>
+
+                <!-- ====================================================================== -->
+                <!-- РАЗДЕЛ 2 (ADMIN): ФИЛЬМЫ И СЕРИАЛЫ (ПОИСК + СТРОКИ + ДОБАВЛЕНИЕ)       -->
+                <!-- ====================================================================== -->
+                <section class="bf-panel" id="panel-admin-movies" data-panel="admin-movies" data-admin-only role="tabpanel">
+                    <div class="bf-toolbar">
+                        <div class="bf-toolbar__search">
+                            <img src="../IMAGES/icons/lupa.svg" alt="" class="bf-toolbar__search-icon" aria-hidden="true">
+                            <input type="search" class="bf-input bf-input--search" id="adminMovieSearch"
+                                placeholder="Поиск фильма или сериала (название, PNR, IMDb)..." autocomplete="off">
+                        </div>
+
+                        <div class="bf-toolbar__filters">
+                            <select class="bf-select" id="filterMovieType" aria-label="Тип контента">
+                                <option value="all">Все типы</option>
+                                <option value="movie">Фильмы</option>
+                                <option value="series">Сериалы</option>
+                            </select>
+
+                            <select class="bf-select" id="sortMoviesSelect" aria-label="Сортировка">
+                                <option value="newest">Сначала новые</option>
+                                <option value="title_asc">По названию (А–Я)</option>
+                                <option value="year_desc">По году (новые)</option>
+                                <option value="rating_desc">По рейтингу</option>
+                            </select>
+                        </div>
+
+                        <button type="button" class="bf-btn bf-btn--primary" id="btnOpenAddMovieWizard">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+                                <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+                            </svg>
+                            <span>Добавить</span>
+                        </button>
+                    </div>
+
+                    <!-- Начальное состояние до ввода поискового запроса -->
+                    <div class="bf-search-prompt" id="adminMoviesPrompt">
+                        <div class="bf-search-prompt__title">Поиск по каталогу</div>
+                        <p class="bf-search-prompt__sub">Начните ввод названия, PNR или IMDb ID, чтобы получить список строк для редактирования и управления сериями.</p>
+                    </div>
+
+                    <!-- Компактные строки результатов поиска -->
+                    <div class="bf-rows-list" id="adminMoviesRows" aria-live="polite" hidden></div>
+                    <div class="bf-list-footer" id="adminMoviesMoreWrap" hidden>
+                        <button type="button" class="bf-btn bf-btn--secondary bf-btn--sm" id="btnMoviesLoadMore">Показать ещё</button>
+                    </div>
+
+                    <!-- Пустой результат поиска -->
+                    <div class="bf-search-prompt" id="adminMoviesEmpty" hidden>
+                        <div class="bf-search-prompt__title">Ничего не найдено</div>
+                        <p class="bf-search-prompt__sub">Попробуйте другой запрос или добавьте новый фильм кнопкой выше.</p>
+                    </div>
+                </section>
+
+                <!-- ====================================================================== -->
+                <!-- РАЗДЕЛ 3 (ADMIN): КАТЕГОРИИ (ПОИСК + СТРОКИ + РЕДАКТИРОВАНИЕ)          -->
+                <!-- ====================================================================== -->
+                <section class="bf-panel" id="panel-admin-categories" data-panel="admin-categories" data-admin-only role="tabpanel" hidden>
+                    <div class="bf-toolbar">
+                        <div class="bf-toolbar__search">
+                            <img src="../IMAGES/icons/lupa.svg" alt="" class="bf-toolbar__search-icon" aria-hidden="true">
+                            <input type="search" class="bf-input bf-input--search" id="adminCategorySearch"
+                                placeholder="Поиск категории по названию или slug..." autocomplete="off">
+                        </div>
+
+                        <div class="bf-toolbar__filters">
+                            <select class="bf-select" id="sortCategoriesSelect" aria-label="Сортировка категорий">
+                                <option value="id_asc">По порядку (ID)</option>
+                                <option value="name_asc">По названию (А–Я)</option>
+                                <option value="count_desc">По числу фильмов</option>
+                            </select>
+                        </div>
+
+                        <button type="button" class="bf-btn bf-btn--primary" id="btnOpenNewCategory">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+                                <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+                            </svg>
+                            <span>Новая категория</span>
+                        </button>
+                    </div>
+
+                    <div class="bf-rows-list" id="adminCategoriesRows" aria-live="polite"></div>
+
+                    <div class="bf-search-prompt" id="adminCategoriesEmpty" hidden>
+                        <div class="bf-search-prompt__title">Категории не найдены</div>
+                        <p class="bf-search-prompt__sub">Уточните запрос или создайте новую категорию.</p>
+                    </div>
+                </section>
+
+                <!-- ====================================================================== -->
+                <!-- РАЗДЕЛ 4 (ADMIN): КИНО-SHORTS (ПОИСК + ДОБАВЛЕНИЕ С ОПИСАНИЕМ)         -->
+                <!-- ====================================================================== -->
+                <section class="bf-panel" id="panel-admin-shorts" data-panel="admin-shorts" data-admin-only role="tabpanel" hidden>
+                    <div class="bf-toolbar">
+                        <div class="bf-toolbar__search">
+                            <img src="../IMAGES/icons/lupa.svg" alt="" class="bf-toolbar__search-icon" aria-hidden="true">
+                            <input type="search" class="bf-input bf-input--search" id="adminShortsSearch"
+                                placeholder="Поиск Shorts по фильму, PNR или описанию..." autocomplete="off">
+                        </div>
+
+                        <div class="bf-toolbar__filters">
+                            <select class="bf-select" id="filterShortsStatus" aria-label="Статус файла">
+                                <option value="all">Любой статус</option>
+                                <option value="ok">OK монолитный</option>
+                                <option value="needs_remux">Нужен remux</option>
+                                <option value="missing">Отсутствует</option>
+                            </select>
+                        </div>
+
+                        <button type="button" class="bf-btn bf-btn--primary" id="btnOpenAddShortModal">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+                                <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+                            </svg>
+                            <span>Добавить Shorts</span>
+                        </button>
+                    </div>
+
+                    <div class="bf-search-prompt" id="adminShortsPrompt">
+                        <div class="bf-search-prompt__title">Поиск Кино-Shorts</div>
+                        <p class="bf-search-prompt__sub">Введите название фильма, PNR или текст описания шортса, чтобы просмотреть, отредактировать или удалить ролики.</p>
+                    </div>
+
+                    <div class="bf-rows-list" id="adminShortsRows" aria-live="polite" hidden></div>
+
+                    <div class="bf-search-prompt" id="adminShortsEmpty" hidden>
+                        <div class="bf-search-prompt__title">Шортсы не найдены</div>
+                        <p class="bf-search-prompt__sub">Измените поисковый запрос или загрузите новый ролик.</p>
+                    </div>
+                </section>
+
+                <!-- ====================================================================== -->
+                <!-- РАЗДЕЛ 5 (ADMIN): ТОЛЬКО ОШИБКИ И ДАННЫЕ О ХРАНИЛИЩЕ И МЕДИАФАЙЛАХ    -->
+                <!-- ====================================================================== -->
+                <section class="bf-panel" id="panel-admin-system" data-panel="admin-system" data-admin-only role="tabpanel" hidden>
+                    <div class="bf-system-grid">
+                        <!-- Только ошибки и сбои (без лишних успешных логов) -->
+                        <article class="bf-card">
+                            <div class="bf-card__head">
+                                <div class="bf-card__head-brand">
+                                    <div class="bf-modal__brand-top">
+                                        <img src="../IMAGES/logos/bochflix-error.webp" alt="BOCHFLIX Error" class="bf-subbrand-logo bf-subbrand-logo--sm">
+                                        <h2 class="bf-card__title">Ошибки и сбои обработки</h2>
+                                    </div>
+                                    <p class="bf-card__sub">Отображаются только проблемные файлы, сбои конвертации, битые иконки и ошибки OMDb.</p>
+                                </div>
+                                <span class="bf-badge bf-badge--err" id="errorsCountBadge">0</span>
+                            </div>
+
+                            <div class="bf-errors-list" id="adminErrorsList">
+                                <!-- Только ошибки -->
+                            </div>
+                        </article>
+
+                        <!-- Хранилище и медиафайлы -->
+                        <article class="bf-card">
+                            <div class="bf-card__head">
+                                <div>
+                                    <h2 class="bf-card__title">Хранилище и медиафайлы</h2>
+                                    <p class="bf-card__sub">Занятое место в директории <code>media/</code> и проверка монолитности MP4.</p>
+                                </div>
+                                <span class="bf-badge bf-badge--muted">Nginx sendfile</span>
+                            </div>
+
+                            <div class="bf-storage-bars">
+                                <div class="bf-storage-row">
+                                    <div class="bf-storage-row__top"><span>Видео и серии (<code>media/video/</code>)</span><strong id="storageMoviesSize">0 МБ</strong></div>
+                                    <div class="bf-progress"><span id="storageMoviesBar" style="width: 0%"></span></div>
+                                </div>
+                                <div class="bf-storage-row">
+                                    <div class="bf-storage-row__top"><span>Трейлеры (<code>media/trailers/</code>)</span><strong id="storageTrailersSize">0 МБ</strong></div>
+                                    <div class="bf-progress"><span id="storageTrailersBar" style="width: 0%"></span></div>
+                                </div>
+                                <div class="bf-storage-row">
+                                    <div class="bf-storage-row__top"><span>Кино-Shorts (<code>media/shorts/</code>)</span><strong id="storageShortsSize">0 МБ</strong></div>
+                                    <div class="bf-progress"><span id="storageShortsBar" style="width: 0%"></span></div>
+                                </div>
+                                <div class="bf-storage-row">
+                                    <div class="bf-storage-row__top"><span>WebP и SVG графика (постеры, баннеры, логотипы, категории)</span><strong id="storageImagesSize">0 МБ</strong></div>
+                                    <div class="bf-progress"><span id="storageImagesBar" style="width: 0%"></span></div>
+                                </div>
+                            </div>
+
+                            <div class="bf-storage-actions">
+                                <button type="button" class="bf-btn bf-btn--secondary bf-btn--sm" id="btnScanMp4Storage">Проверить MP4 (faststart)</button>
+                                <button type="button" class="bf-btn bf-btn--secondary bf-btn--sm" id="btnRunDbCheck">Проверить таблицы БД</button>
+                                <button type="button" class="bf-btn bf-btn--secondary bf-btn--sm" id="btnFixIconsStorage">Исправить иконки</button>
+                            </div>
+                        </article>
+                    </div>
+                </section>
+            </main>
+        </div>
+    </div>
+
+    <!-- ========================================================================== -->
+    <!-- МОДАЛКА 1: 4-ШАГОВЫЙ МАСТЕР ДОБАВЛЕНИЯ ФИЛЬМА / СЕРИАЛА                    -->
+    <!-- ========================================================================== -->
+    <div class="bf-modal" id="adminMovieWizardModal" role="dialog" aria-modal="true" aria-labelledby="wizardModalTitle" hidden>
+        <div class="bf-modal__backdrop" data-modal-close></div>
+        <div class="bf-modal__dialog bf-modal__dialog--xl" tabindex="-1">
+            <div class="bf-modal__header">
+                <div class="bf-modal__brand-head">
+                    <div class="bf-modal__brand-top">
+                        <img src="../IMAGES/logos/bochflix-admin.webp" alt="BOCHFLIX Admin" class="bf-subbrand-logo">
+                        <h2 class="bf-modal__title" id="wizardModalTitle">Добавить фильм или сериал</h2>
+                    </div>
+                    <p class="bf-modal__sub">PNR, загрузка видео с автопарсингом и faststart, WebP-графика, категории и IMDb.</p>
+                </div>
+                <button type="button" class="bf-icon-close" data-modal-close aria-label="Закрыть">&times;</button>
+            </div>
+
+            <ol class="bf-stepper" id="wizardStepper">
+                <li class="bf-stepper__item is-active" data-step-indicator="1">
+                    <span class="bf-stepper__num">1</span>
+                    <span class="bf-stepper__label">Видео и PNR</span>
+                </li>
+                <li class="bf-stepper__item" data-step-indicator="2">
+                    <span class="bf-stepper__num">2</span>
+                    <span class="bf-stepper__label">Оформление</span>
+                </li>
+                <li class="bf-stepper__item" data-step-indicator="3">
+                    <span class="bf-stepper__num">3</span>
+                    <span class="bf-stepper__label">Описание</span>
+                </li>
+                <li class="bf-stepper__item" data-step-indicator="4">
+                    <span class="bf-stepper__num">4</span>
+                    <span class="bf-stepper__label">Сохранение</span>
+                </li>
+            </ol>
+
+            <div class="bf-modal__body">
+                <!-- ШАГ 1 -->
+                <div class="bf-wizard-step" data-wizard-step="1">
+                    <div class="bf-form-row bf-form-row--2">
+                        <div class="bf-field">
+                            <span class="bf-label">Тип контента</span>
+                            <div class="bf-segmented" role="radiogroup" aria-label="Тип контента">
+                                <button type="button" class="bf-segmented__btn is-active" data-content-type="movie">Фильм</button>
+                                <button type="button" class="bf-segmented__btn" data-content-type="series">Сериал</button>
+                            </div>
+                        </div>
+
+                        <div class="bf-field">
+                            <label class="bf-label" for="wizPnrInput">Код PNR (6 символов)</label>
+                            <div class="bf-input-action">
+                                <input type="text" class="bf-input bf-input--mono" id="wizPnrInput" maxlength="6" placeholder="K2JFC7" autocomplete="off">
+                                <button type="button" class="bf-btn bf-btn--secondary bf-btn--sm" id="btnRegeneratePnr">Новый</button>
+                            </div>
+                            <span class="bf-field-error" id="errWizPnr" hidden></span>
+                        </div>
+                    </div>
+
+                    <div class="bf-series-first-ep" id="wizSeriesFields" hidden>
+                        <div class="bf-series-first-ep__title">Первая серия сериала</div>
+                        <div class="bf-form-row bf-form-row--3">
+                            <div class="bf-field">
+                                <label class="bf-label" for="wizEpSeason">Сезон</label>
+                                <input type="number" class="bf-input" id="wizEpSeason" min="1" max="100" value="1">
+                            </div>
+                            <div class="bf-field">
+                                <label class="bf-label" for="wizEpNumber">Серия</label>
+                                <input type="number" class="bf-input" id="wizEpNumber" min="1" max="1000" value="1">
+                            </div>
+                            <div class="bf-field">
+                                <label class="bf-label" for="wizEpTitle">Название серии</label>
+                                <input type="text" class="bf-input" id="wizEpTitle" placeholder="Опционально">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bf-field">
+                        <label class="bf-label" id="wizVideoLabel">Исходный видеофайл фильма</label>
+                        <div class="bf-dropzone" id="wizVideoDropzone" tabindex="0" role="button">
+                            <input type="file" id="wizVideoInput" accept="video/mp4,video/x-matroska,video/quicktime,video/webm,.mp4,.mkv,.mov,.webm,.avi" hidden>
+                            <div class="bf-dropzone__icon">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+                            </div>
+                            <div class="bf-dropzone__content">
+                                <div class="bf-dropzone__title">Выберите или перетащите видеофайл</div>
+                                <div class="bf-dropzone__sub">MP4 / MKV / MOV / WebM / AVI · авто-remux в faststart MP4</div>
+                            </div>
+                        </div>
+                        <div class="bf-field-error" id="errWizVideo" hidden></div>
+
+                        <div class="bf-parsed-video-card" id="wizParsedVideoCard" hidden>
+                            <div class="bf-parsed-video-card__head">
+                                <div style="min-width:0">
+                                    <div class="bf-parsed-video-card__name" id="wizVideoFileName">movie.mp4</div>
+                                    <div class="bf-parsed-video-card__meta" id="wizVideoFileMeta">—</div>
+                                </div>
+                                <button type="button" class="bf-btn bf-btn--ghost bf-btn--sm" id="btnRemoveWizVideo">Заменить</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bf-form-row bf-form-row--2">
+                        <div class="bf-field">
+                            <label class="bf-label" for="wizDuration">Длительность</label>
+                            <input type="text" class="bf-input" id="wizDuration" placeholder="Например: 2 ч 15 мин">
+                        </div>
+                        <div class="bf-field">
+                            <label class="bf-label" for="wizQuality">Качество</label>
+                            <select class="bf-select bf-select--full" id="wizQuality">
+                                <option value="4K">4K (2160p)</option>
+                                <option value="2K">2K (1440p)</option>
+                                <option value="FHD" selected>FHD (1080p)</option>
+                                <option value="HD">HD (720p)</option>
+                                <option value="480p">480p</option>
+                                <option value="360p">360p</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ШАГ 2 -->
+                <div class="bf-wizard-step" data-wizard-step="2" hidden>
+                    <p class="bf-step-intro">Изображения оптимизируются в <strong>WebP</strong>, трейлер приводится к <strong>faststart MP4</strong>.</p>
+
+                    <div class="bf-media-slots-grid">
+                        <div class="bf-media-slot" data-media-slot="poster">
+                            <div class="bf-media-slot__preview bf-media-slot__preview--poster">
+                                <img src="../IMAGES/placeholders/placeholder_poster.webp" alt="Постер" id="prevWizPoster">
+                                <span class="bf-media-slot__tag">2:3 · WebP</span>
+                            </div>
+                            <div class="bf-media-slot__body">
+                                <div class="bf-media-slot__title">Постер <span class="bf-req">*</span></div>
+                                <div class="bf-media-slot__path" id="pathWizPoster">/media/posters/PNR_poster.webp</div>
+                                <div class="bf-media-slot__controls">
+                                    <label class="bf-btn bf-btn--secondary bf-btn--sm bf-file-btn">
+                                        <span>Выбрать файл</span>
+                                        <input type="file" accept="image/png,image/jpeg,image/webp,image/bmp,image/tiff" data-slot-file="poster" hidden>
+                                    </label>
+                                    <input type="text" class="bf-input bf-input--sm" id="urlWizPoster" placeholder="или URL...">
+                                </div>
+                                <span class="bf-field-error" id="errSlotPoster" hidden></span>
+                            </div>
+                        </div>
+
+                        <div class="bf-media-slot" data-media-slot="desktop">
+                            <div class="bf-media-slot__preview bf-media-slot__preview--wide">
+                                <img src="../IMAGES/placeholders/placeholder_desktop.webp" alt="Desktop баннер" id="prevWizDesktop">
+                                <span class="bf-media-slot__tag">16:9 · WebP</span>
+                            </div>
+                            <div class="bf-media-slot__body">
+                                <div class="bf-media-slot__title">Баннер Desktop <span class="bf-req">*</span></div>
+                                <div class="bf-media-slot__path" id="pathWizDesktop">/media/banners/PNR_desktop.webp</div>
+                                <div class="bf-media-slot__controls">
+                                    <label class="bf-btn bf-btn--secondary bf-btn--sm bf-file-btn">
+                                        <span>Выбрать файл</span>
+                                        <input type="file" accept="image/png,image/jpeg,image/webp,image/bmp,image/tiff" data-slot-file="desktop" hidden>
+                                    </label>
+                                    <input type="text" class="bf-input bf-input--sm" id="urlWizDesktop" placeholder="или URL...">
+                                </div>
+                                <span class="bf-field-error" id="errSlotDesktop" hidden></span>
+                            </div>
+                        </div>
+
+                        <div class="bf-media-slot" data-media-slot="mobile">
+                            <div class="bf-media-slot__preview bf-media-slot__preview--mobile">
+                                <img src="../IMAGES/placeholders/placeholder_mobile.webp" alt="Mobile баннер" id="prevWizMobile">
+                                <span class="bf-media-slot__tag">1.2:1 · WebP</span>
+                            </div>
+                            <div class="bf-media-slot__body">
+                                <div class="bf-media-slot__title">Баннер Mobile <span class="bf-req">*</span></div>
+                                <div class="bf-media-slot__path" id="pathWizMobile">/media/banners/PNR_mobile.webp</div>
+                                <div class="bf-media-slot__controls">
+                                    <label class="bf-btn bf-btn--secondary bf-btn--sm bf-file-btn">
+                                        <span>Выбрать файл</span>
+                                        <input type="file" accept="image/png,image/jpeg,image/webp,image/bmp,image/tiff" data-slot-file="mobile" hidden>
+                                    </label>
+                                    <input type="text" class="bf-input bf-input--sm" id="urlWizMobile" placeholder="или URL...">
+                                </div>
+                                <span class="bf-field-error" id="errSlotMobile" hidden></span>
+                            </div>
+                        </div>
+
+                        <div class="bf-media-slot" data-media-slot="logo">
+                            <div class="bf-media-slot__preview bf-media-slot__preview--logo">
+                                <img src="../IMAGES/logos/kino-logo.png" alt="Логотип" id="prevWizLogo" class="is-placeholder">
+                                <span class="bf-media-slot__tag">Alpha · WebP</span>
+                            </div>
+                            <div class="bf-media-slot__body">
+                                <div class="bf-media-slot__title">Логотип <span class="bf-opt">(опц.)</span></div>
+                                <div class="bf-media-slot__path" id="pathWizLogo">Текстовый заголовок</div>
+                                <div class="bf-media-slot__controls">
+                                    <label class="bf-btn bf-btn--secondary bf-btn--sm bf-file-btn">
+                                        <span>Выбрать файл</span>
+                                        <input type="file" accept="image/png,image/webp,image/svg+xml" data-slot-file="logo" hidden>
+                                    </label>
+                                    <input type="text" class="bf-input bf-input--sm" id="urlWizLogo" placeholder="или URL...">
+                                </div>
+                                <span class="bf-field-error" id="errSlotLogo" hidden></span>
+                            </div>
+                        </div>
+
+                        <div class="bf-media-slot bf-media-slot--full" data-media-slot="trailer">
+                            <div class="bf-media-slot__body">
+                                <div class="bf-media-slot__row-head">
+                                    <div style="min-width:0">
+                                        <div class="bf-media-slot__title">Трейлер <span class="bf-opt">(опционально · MP4)</span></div>
+                                        <div class="bf-media-slot__path" id="pathWizTrailer">/media/trailers/PNR_trailer.mp4</div>
+                                    </div>
+                                    <label class="bf-btn bf-btn--secondary bf-btn--sm bf-file-btn">
+                                        <span>Выбрать MP4</span>
+                                        <input type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov" data-slot-file="trailer" hidden>
+                                    </label>
+                                </div>
+                                <input type="text" class="bf-input bf-input--sm" id="urlWizTrailer" placeholder="или URL трейлера...">
+                                <span class="bf-field-error" id="errSlotTrailer" hidden></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ШАГ 3 -->
+                <div class="bf-wizard-step" data-wizard-step="3" hidden>
+                    <div class="bf-form-row bf-form-row--2">
+                        <div class="bf-field">
+                            <label class="bf-label" for="wizTitle">Название <span class="bf-req">*</span></label>
+                            <input type="text" class="bf-input" id="wizTitle" placeholder="Например: Дюна: Часть вторая">
+                            <span class="bf-field-error" id="errWizTitle" hidden></span>
+                        </div>
+                        <div class="bf-field">
+                            <label class="bf-label" for="wizOriginalTitle">Оригинальное название</label>
+                            <input type="text" class="bf-input" id="wizOriginalTitle" placeholder="Dune: Part Two">
+                        </div>
+                    </div>
+
+                    <div class="bf-field">
+                        <label class="bf-label" for="wizDescription">Краткое описание <span class="bf-req">*</span></label>
+                        <textarea class="bf-textarea bf-textarea--desc" id="wizDescription" rows="5" placeholder="Синопсис для карточки..."></textarea>
+                        <span class="bf-field-error" id="errWizDescription" hidden></span>
+                    </div>
+
+                    <div class="bf-field">
+                        <label class="bf-label" for="wizPlot">Подробный сюжет (опционально)</label>
+                        <textarea class="bf-textarea bf-textarea--plot" id="wizPlot" rows="8" placeholder="Подробное описание сюжета..."></textarea>
+                    </div>
+
+                    <div class="bf-field">
+                        <div class="bf-label-row">
+                            <label class="bf-label">Категории <span class="bf-req">*</span></label>
+                            <button type="button" class="bf-chip-btn" id="btnWizInlineNewCat">+ Создать категорию</button>
+                        </div>
+
+                        <div class="bf-selected-strip" id="wizSelectedCategories" aria-live="polite"></div>
+
+                        <div class="bf-list-picker">
+                            <input type="search" class="bf-input bf-input--sm" id="wizCategorySearch"
+                                placeholder="Поиск категории в списке..." autocomplete="off">
+                            <div class="bf-list-picker__items" id="wizCategoryList" role="listbox" aria-label="Список категорий"></div>
+                        </div>
+
+                        <div class="bf-inline-cat-form" id="wizInlineCatForm" hidden>
+                            <input type="text" class="bf-input bf-input--sm" id="wizInlineCatName" placeholder="Название категории">
+                            <button type="button" class="bf-btn bf-btn--primary bf-btn--sm" id="btnWizInlineCatSave">Создать</button>
+                            <button type="button" class="bf-btn bf-btn--ghost bf-btn--sm" id="btnWizInlineCatCancel">Отмена</button>
+                        </div>
+                        <span class="bf-field-error" id="errWizCategories" hidden></span>
+                    </div>
+
+                    <div class="bf-field">
+                        <label class="bf-label" for="wizCategoryTag">Статус (category_tag)</label>
+                        <select class="bf-select bf-select--full" id="wizCategoryTag">
+                            <option value="none">Обычный (none)</option>
+                            <option value="new">Новинка (new)</option>
+                            <option value="popular">Популярное (popular)</option>
+                            <option value="new_popular" selected>Новое и популярное</option>
+                        </select>
+                    </div>
+
+                    <div class="bf-omdb-box">
+                        <div class="bf-omdb-box__head">
+                            <div class="bf-omdb-box__title">
+                                <img src="../IMAGES/icons/imdb.svg" alt="" aria-hidden="true">
+                                <span>Рейтинг и год (OMDb / IMDb)</span>
+                            </div>
+                        </div>
+                        <div class="bf-input-action">
+                            <input type="text" class="bf-input" id="wizImdbQuery" placeholder="IMDb ID (tt15239678) или англ. название">
+                            <button type="button" class="bf-btn bf-btn--secondary bf-btn--sm" id="btnWizOmdbSearch">Найти</button>
+                        </div>
+                        <div class="bf-omdb-results" id="wizOmdbResults" hidden></div>
+
+                        <div class="bf-form-row bf-form-row--3 bf-mt-12">
+                            <div class="bf-field">
+                                <label class="bf-label" for="wizYear">Год</label>
+                                <input type="number" class="bf-input" id="wizYear" min="1888" max="2100" placeholder="2024">
+                            </div>
+                            <div class="bf-field">
+                                <label class="bf-label" for="wizRating">Рейтинг</label>
+                                <input type="number" class="bf-input" id="wizRating" min="0" max="10" step="0.1" placeholder="8.5">
+                            </div>
+                            <div class="bf-field bf-field--align-end">
+                                <label class="bf-checkbox">
+                                    <input type="checkbox" id="wizRatingManual">
+                                    <span>Ручной</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ШАГ 4 -->
+                <div class="bf-wizard-step" data-wizard-step="4" hidden>
+                    <div class="bf-summary-layout">
+                        <div class="bf-summary-poster">
+                            <img src="../IMAGES/placeholders/placeholder_poster.webp" alt="Постер" id="sumPosterImg">
+                            <span class="bf-movie-badge bf-movie-badge--pnr" id="sumPnrBadge">K2JFC7</span>
+                            <span class="bf-movie-badge bf-movie-badge--quality" id="sumQualityBadge">FHD</span>
+                        </div>
+
+                        <div class="bf-summary-details">
+                            <h3 class="bf-summary-title" id="sumTitle">Новый фильм</h3>
+                            <p class="bf-summary-desc" id="sumDesc"></p>
+                            <dl class="bf-dl" id="sumMetaList"></dl>
+                        </div>
+                    </div>
+
+                    <div class="bf-pipeline-box" id="wizPipelineBox">
+                        <div class="bf-pipeline-box__head">
+                            <span class="bf-pipeline-box__title">Конвейер обработки</span>
+                        </div>
+                        <ul class="bf-pipeline-steps" id="wizPipelineSteps">
+                            <li class="bf-pipeline-step" data-pipe="upload">
+                                <span class="bf-pipe-dot"></span>
+                                <div class="bf-pipe-body">
+                                    <div class="bf-pipe-title">1. Загрузка файлов во временное хранилище</div>
+                                </div>
+                                <span class="bf-pipe-status">Ожидает</span>
+                            </li>
+                            <li class="bf-pipeline-step" data-pipe="video">
+                                <span class="bf-pipe-dot"></span>
+                                <div class="bf-pipe-body">
+                                    <div class="bf-pipe-title">2. Проверка и перепаковка MP4 (faststart)</div>
+                                </div>
+                                <span class="bf-pipe-status">Ожидает</span>
+                            </li>
+                            <li class="bf-pipeline-step" data-pipe="images">
+                                <span class="bf-pipe-dot"></span>
+                                <div class="bf-pipe-body">
+                                    <div class="bf-pipe-title">3. Оптимизация графики в WebP</div>
+                                </div>
+                                <span class="bf-pipe-status">Ожидает</span>
+                            </li>
+                            <li class="bf-pipeline-step" data-pipe="db">
+                                <span class="bf-pipe-dot"></span>
+                                <div class="bf-pipe-body">
+                                    <div class="bf-pipe-title">4. Сохранение в базу данных</div>
+                                </div>
+                                <span class="bf-pipe-status">Ожидает</span>
+                            </li>
+                        </ul>
+
+                        <div class="bf-error-recovery" id="wizErrorRecovery" hidden role="alert">
+                            <div class="bf-error-recovery__head">
+                                <span class="bf-error-recovery__badge" id="wizErrCode">ERR_MP4_REMUX_FAILED</span>
+                                <strong id="wizErrTitle">Не удалось перепаковать видео в монолитный MP4</strong>
+                            </div>
+                            <p class="bf-error-recovery__msg" id="wizErrMessage">
+                                Запись в БД отменена, временные файлы очищены. Повторите с перекодированием или замените видеофайл.
+                            </p>
+                            <div class="bf-error-recovery__actions">
+                                <button type="button" class="bf-btn bf-btn--primary bf-btn--sm" id="btnWizRetryPipeline">Повторить конвертацию</button>
+                                <button type="button" class="bf-btn bf-btn--secondary bf-btn--sm" id="btnWizGoFixVideo">Заменить видео (Шаг 1)</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bf-modal__footer">
+                <button type="button" class="bf-btn bf-btn--ghost" id="btnWizPrev" hidden>Назад</button>
+                <div class="bf-modal__footer-right">
+                    <button type="button" class="bf-btn bf-btn--secondary" data-modal-close>Отмена</button>
+                    <button type="button" class="bf-btn bf-btn--primary" id="btnWizNext">Далее</button>
+                    <button type="button" class="bf-btn bf-btn--primary" id="btnWizSubmit" hidden>Сохранить в БД</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================================== -->
+    <!-- МОДАЛКА 2: РЕДАКТИРОВАНИЕ КАТЕГОРИИ + ПОИСКОВОЕ ДОБАВЛЕНИЕ ФИЛЬМОВ         -->
+    <!-- ========================================================================== -->
+    <div class="bf-modal" id="adminCategoryModal" role="dialog" aria-modal="true" aria-labelledby="catModalTitle" hidden>
+        <div class="bf-modal__backdrop" data-modal-close></div>
+        <div class="bf-modal__dialog bf-modal__dialog--lg" tabindex="-1">
+            <div class="bf-modal__header">
+                <div class="bf-modal__brand-head">
+                    <div class="bf-modal__brand-top">
+                        <img src="../IMAGES/logos/bochflix-categories.webp" alt="BOCHFLIX Categories" class="bf-subbrand-logo">
+                        <h2 class="bf-modal__title" id="catModalTitle">Категория</h2>
+                    </div>
+                    <p class="bf-modal__sub">Название, slug, иконка и привязка фильмов через поиск.</p>
+                </div>
+                <button type="button" class="bf-icon-close" data-modal-close aria-label="Закрыть">&times;</button>
+            </div>
+
+            <div class="bf-modal__body">
+                <div class="bf-form-row bf-form-row--2">
+                    <div class="bf-field">
+                        <label class="bf-label" for="catNameInput">Название категории <span class="bf-req">*</span></label>
+                        <input type="text" class="bf-input" id="catNameInput" placeholder="Например: Фантастика">
+                        <span class="bf-field-error" id="errCatName" hidden></span>
+                    </div>
+                    <div class="bf-field">
+                        <label class="bf-label" for="catSlugInput">Slug (латиница)</label>
+                        <input type="text" class="bf-input bf-input--mono" id="catSlugInput" placeholder="sci-fi">
+                    </div>
+                </div>
+
+                <div class="bf-field">
+                    <div class="bf-label-row">
+                        <label class="bf-label">Иконка категории</label>
+                        <button type="button" class="bf-chip-btn" id="btnCatIconDefault">Сбросить</button>
+                    </div>
+                    <div class="bf-icon-picker-wrap">
+                        <div class="bf-icon-preview-box">
+                            <img src="../IMAGES/icons/bochflix_mini_icon.svg" alt="Иконка" id="catIconPreview">
+                            <span id="catIconPathLabel">Дефолтная иконка</span>
+                        </div>
+                        <div class="bf-icon-presets" id="catIconPresets"></div>
+                        <label class="bf-btn bf-btn--secondary bf-btn--sm bf-file-btn">
+                            <span>Загрузить (.svg / .png / .webp)</span>
+                            <input type="file" id="catIconFileInput" accept=".svg,.png,.webp,image/svg+xml,image/png,image/webp" hidden>
+                        </label>
+                    </div>
+                    <span class="bf-field-error" id="errCatIcon" hidden></span>
+                </div>
+
+                <!-- Поисковое добавление фильмов в категорию (строки, без выгрузки всего каталога) -->
+                <div class="bf-field">
+                    <label class="bf-label" for="catMoviesSearch">Добавить фильм в категорию (поиск)</label>
+                    <input type="search" class="bf-input" id="catMoviesSearch" placeholder="Введите название или PNR фильма для добавления...">
+                    <div class="bf-cat-search-results" id="catMovieSearchResults" hidden></div>
+                </div>
+
+                <div class="bf-field">
+                    <label class="bf-label">Привязанные фильмы (<span id="catAssignedCount">0</span>)</label>
+                    <div class="bf-cat-assigned-list" id="catAssignedList"></div>
+                </div>
+            </div>
+
+            <div class="bf-modal__footer">
+                <button type="button" class="bf-btn bf-btn--danger" id="btnDeleteCategory" hidden>Удалить</button>
+                <div class="bf-modal__footer-right">
+                    <button type="button" class="bf-btn bf-btn--secondary" data-modal-close>Отмена</button>
+                    <button type="button" class="bf-btn bf-btn--primary" id="btnSaveCategory">Сохранить</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================================== -->
+    <!-- МОДАЛКА 3: ДОБАВЛЕНИЕ / РЕДАКТИРОВАНИЕ КИНО-SHORTS (С ОПИСАНИЕМ)           -->
+    <!-- ========================================================================== -->
+    <div class="bf-modal" id="adminShortModal" role="dialog" aria-modal="true" aria-labelledby="shortModalTitle" hidden>
+        <div class="bf-modal__backdrop" data-modal-close></div>
+        <div class="bf-modal__dialog bf-modal__dialog--lg" tabindex="-1">
+            <div class="bf-modal__header">
+                <div class="bf-modal__brand-head">
+                    <div class="bf-modal__brand-top">
+                        <img src="../IMAGES/logos/bochflix-shorts.webp" alt="BOCHFLIX Shorts" class="bf-subbrand-logo">
+                        <h2 class="bf-modal__title" id="shortModalTitle">Добавить Кино-Shorts</h2>
+                    </div>
+                    <p class="bf-modal__sub">Привязка к фильму по поиску, описание ролика и автоконвертация в faststart MP4.</p>
+                </div>
+                <button type="button" class="bf-icon-close" data-modal-close aria-label="Закрыть">&times;</button>
+            </div>
+
+            <div class="bf-modal__body">
+                <!-- Выбор фильма через поиск (строки) -->
+                <div class="bf-field">
+                    <label class="bf-label" for="shortMovieSearchInput">Фильм или сериал <span class="bf-req">*</span></label>
+                    <input type="search" class="bf-input" id="shortMovieSearchInput" placeholder="Поиск фильма по названию или PNR..." autocomplete="off">
+                    <div class="bf-cat-search-results" id="shortMovieSearchResults" hidden></div>
+                    <div class="bf-selected-target" id="shortSelectedMovieBox" hidden></div>
+                    <span class="bf-field-error" id="errShortMovie" hidden></span>
+                </div>
+
+                <!-- Описание шортса (новое поле) -->
+                <div class="bf-field">
+                    <label class="bf-label" for="shortDescriptionInput">Описание шортса</label>
+                    <textarea class="bf-textarea bf-textarea--desc" id="shortDescriptionInput" rows="4" maxlength="500"
+                        placeholder="Краткое описание сцены или момента для карточки и ленты Shorts..."></textarea>
+                    <span class="bf-hint">До 500 символов · отображается в ленте Shorts и в поиске админки.</span>
+                </div>
+
+                <!-- Загрузка видео (скрывается в режиме редактирования описания) -->
+                <div class="bf-field" id="shortUploadFieldGroup">
+                    <label class="bf-label">Видеофайл(ы) шортса <span class="bf-req">*</span></label>
+                    <div class="bf-dropzone bf-dropzone--compact" id="shortsDropzone" tabindex="0" role="button">
+                        <input type="file" id="shortsFileInput" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.mkv" multiple hidden>
+                        <div class="bf-dropzone__content">
+                            <div class="bf-dropzone__title">Выберите или перетащите видеоролик(и)</div>
+                            <div class="bf-dropzone__sub">MP4 / WebM / MOV / MKV · авто-конвертация в монолитный faststart MP4</div>
+                        </div>
+                    </div>
+                    <div class="bf-upload-queue" id="shortsPendingQueue" hidden></div>
+                    <span class="bf-field-error" id="shortsUploadError" hidden></span>
+                </div>
+            </div>
+
+            <div class="bf-modal__footer">
+                <div class="bf-modal__footer-right">
+                    <button type="button" class="bf-btn bf-btn--secondary" data-modal-close>Отмена</button>
+                    <button type="button" class="bf-btn bf-btn--primary" id="btnSubmitShortModal">Сохранить Shorts</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================================== -->
+    <!-- МОДАЛКА 4: РЕДАКТИРОВАНИЕ ФИЛЬМА / МЕДИАФАЙЛОВ / УДАЛЕНИЕ                  -->
+    <!-- ========================================================================== -->
+    <div class="bf-modal" id="adminEditMovieModal" role="dialog" aria-modal="true" aria-labelledby="editMovieModalTitle" hidden>
+        <div class="bf-modal__backdrop" data-modal-close></div>
+        <div class="bf-modal__dialog bf-modal__dialog--lg" tabindex="-1">
+            <div class="bf-modal__header">
+                <div class="bf-modal__brand-head">
+                    <div class="bf-modal__brand-top">
+                        <img src="../IMAGES/logos/bochflix-admin.webp" alt="BOCHFLIX Admin" class="bf-subbrand-logo">
+                        <h2 class="bf-modal__title" id="editMovieModalTitle">Редактирование</h2>
+                    </div>
+                    <p class="bf-modal__sub" id="editMovieModalSub">PNR: —</p>
+                </div>
+                <button type="button" class="bf-icon-close" data-modal-close aria-label="Закрыть">&times;</button>
+            </div>
+
+            <div class="bf-modal-subtabs" role="tablist">
+                <button type="button" class="bf-subtab is-active" data-edit-tab="meta">Данные</button>
+                <button type="button" class="bf-subtab" data-edit-tab="media">Медиафайлы</button>
+                <button type="button" class="bf-subtab bf-subtab--danger" data-edit-tab="danger">Удаление</button>
+            </div>
+
+            <div class="bf-modal__body">
+                <div class="bf-edit-pane" data-edit-pane="meta">
+                    <div class="bf-form-row bf-form-row--2">
+                        <div class="bf-field">
+                            <label class="bf-label" for="editTitle">Название</label>
+                            <input type="text" class="bf-input" id="editTitle">
+                        </div>
+                        <div class="bf-field">
+                            <label class="bf-label" for="editOriginalTitle">Оригинальное название</label>
+                            <input type="text" class="bf-input" id="editOriginalTitle">
+                        </div>
+                    </div>
+                    <div class="bf-field">
+                        <label class="bf-label" for="editDescription">Описание</label>
+                        <textarea class="bf-textarea bf-textarea--desc" id="editDescription" rows="5"></textarea>
+                    </div>
+                    <div class="bf-field">
+                        <label class="bf-label" for="editPlot">Сюжет</label>
+                        <textarea class="bf-textarea bf-textarea--plot" id="editPlot" rows="8"></textarea>
+                    </div>
+                    <div class="bf-form-row bf-form-row--3">
+                        <div class="bf-field">
+                            <label class="bf-label" for="editYear">Год</label>
+                            <input type="number" class="bf-input" id="editYear" min="1888" max="2100">
+                        </div>
+                        <div class="bf-field">
+                            <label class="bf-label" for="editDuration">Длительность</label>
+                            <input type="text" class="bf-input" id="editDuration">
+                        </div>
+                        <div class="bf-field">
+                            <label class="bf-label" for="editQuality">Качество</label>
+                            <select class="bf-select bf-select--full" id="editQuality">
+                                <option value="4K">4K</option>
+                                <option value="2K">2K</option>
+                                <option value="FHD">FHD</option>
+                                <option value="HD">HD</option>
+                                <option value="480p">480p</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="bf-form-row bf-form-row--3">
+                        <div class="bf-field">
+                            <label class="bf-label" for="editCategoryTag">Статус</label>
+                            <select class="bf-select bf-select--full" id="editCategoryTag">
+                                <option value="none">Обычный</option>
+                                <option value="new">Новинка</option>
+                                <option value="popular">Популярное</option>
+                                <option value="new_popular">Новое и популярное</option>
+                            </select>
+                        </div>
+                        <div class="bf-field">
+                            <label class="bf-label" for="editImdbId">IMDb ID</label>
+                            <input type="text" class="bf-input bf-input--mono" id="editImdbId" placeholder="tt0468569">
+                        </div>
+                        <div class="bf-field">
+                            <label class="bf-label" for="editRating">Рейтинг</label>
+                            <input type="number" class="bf-input" id="editRating" min="0" max="10" step="0.1">
+                        </div>
+                    </div>
+                    <div class="bf-field">
+                        <label class="bf-label">Категории</label>
+                        <div class="bf-selected-strip" id="editSelectedCategories" aria-live="polite"></div>
+                        <div class="bf-list-picker">
+                            <input type="search" class="bf-input bf-input--sm" id="editCategorySearch"
+                                placeholder="Поиск категории в списке..." autocomplete="off">
+                            <div class="bf-list-picker__items" id="editCategoryList" role="listbox" aria-label="Список категорий"></div>
+                        </div>
+                    </div>
+                    <div class="bf-field">
+                        <label class="bf-checkbox">
+                            <input type="checkbox" id="editRatingManual">
+                            <span>Зафиксировать ручной рейтинг</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="bf-edit-pane" data-edit-pane="media" hidden>
+                    <div class="bf-edit-media-list" id="editMediaSlotsList"></div>
+                </div>
+
+                <div class="bf-edit-pane" data-edit-pane="danger" hidden>
+                    <div class="bf-danger-zone">
+                        <h3 class="bf-danger-zone__title">Удаление из базы данных</h3>
+                        <p class="bf-danger-zone__text">Фильм, связанные серии и Shorts будут удалены из БД.</p>
+                        <label class="bf-checkbox">
+                            <input type="checkbox" id="editDeleteDiskFiles">
+                            <span>Также удалить медиафайлы с диска</span>
+                        </label>
+                        <button type="button" class="bf-btn bf-btn--danger" id="btnConfirmDeleteMovie">Удалить навсегда</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bf-modal__footer" id="editMovieFooter">
+                <div class="bf-modal__footer-right">
+                    <button type="button" class="bf-btn bf-btn--secondary" data-modal-close>Отмена</button>
+                    <button type="button" class="bf-btn bf-btn--primary" id="btnSaveMovieEdits">Сохранить</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================================== -->
+    <!-- МОДАЛКА 5: СЕРИИ СЕРИАЛА                                                   -->
+    <!-- ========================================================================== -->
+    <div class="bf-modal" id="adminEpisodesModal" role="dialog" aria-modal="true" aria-labelledby="episodesModalTitle" hidden>
+        <div class="bf-modal__backdrop" data-modal-close></div>
+        <div class="bf-modal__dialog bf-modal__dialog--lg" tabindex="-1">
+            <div class="bf-modal__header">
+                <div class="bf-modal__brand-head">
+                    <div class="bf-modal__brand-top">
+                        <img src="../IMAGES/logos/bochflix-admin.webp" alt="BOCHFLIX Admin" class="bf-subbrand-logo">
+                        <h2 class="bf-modal__title" id="episodesModalTitle">Серии сериала</h2>
+                    </div>
+                    <p class="bf-modal__sub" id="episodesModalSub">Загрузка серий в монолитный MP4.</p>
+                </div>
+                <button type="button" class="bf-icon-close" data-modal-close aria-label="Закрыть">&times;</button>
+            </div>
+
+            <div class="bf-modal__body">
+                <div class="bf-card bf-card--inset">
+                    <div class="bf-card__head bf-card__head--compact">
+                        <h3 class="bf-card__title">Добавить серию</h3>
+                        <span class="bf-badge bf-badge--muted" id="epTargetPathPreview">/movie/video/PNR_s01e01.mp4</span>
+                    </div>
+                    <div class="bf-form-row bf-form-row--3">
+                        <div class="bf-field">
+                            <label class="bf-label" for="newEpSeason">Сезон</label>
+                            <input type="number" class="bf-input" id="newEpSeason" min="1" max="100" value="1">
+                        </div>
+                        <div class="bf-field">
+                            <label class="bf-label" for="newEpNumber">Серия</label>
+                            <input type="number" class="bf-input" id="newEpNumber" min="1" max="1000" value="1">
+                        </div>
+                        <div class="bf-field">
+                            <label class="bf-label" for="newEpTitle">Название</label>
+                            <input type="text" class="bf-input" id="newEpTitle" placeholder="Опционально">
+                        </div>
+                    </div>
+                    <div class="bf-dropzone bf-dropzone--compact bf-mt-12" id="epVideoDropzone" tabindex="0" role="button">
+                        <input type="file" id="epVideoInput" accept="video/mp4,video/x-matroska,video/quicktime,video/webm,.mp4,.mkv,.mov,.webm" hidden>
+                        <div class="bf-dropzone__content">
+                            <div class="bf-dropzone__title" id="epDropzoneTitle">Выберите видеофайл серии</div>
+                            <div class="bf-dropzone__sub">Автопарсинг + проверка faststart MP4</div>
+                        </div>
+                    </div>
+                    <span class="bf-field-error" id="errNewEpisode" hidden></span>
+                    <div class="bf-mt-12 bf-flex-end">
+                        <button type="button" class="bf-btn bf-btn--primary bf-btn--sm" id="btnAddEpisodeSubmit">Загрузить серию</button>
+                    </div>
+                </div>
+
+                <div class="bf-episodes-list" id="adminEpisodesList"></div>
+            </div>
+
+            <div class="bf-modal__footer">
+                <div class="bf-modal__footer-right">
+                    <button type="button" class="bf-btn bf-btn--secondary" data-modal-close>Готово</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================================== -->
+    <!-- МОДАЛКА 6: СМЕНА ПАРОЛЯ (В СТИЛЕ РЕГИСТРАЦИИ / BOCHFLIX REMOVE)          -->
+    <!-- ========================================================================== -->
+    <div class="bf-modal auth-modal bf-remove-modal" id="changePasswordModal" role="dialog" aria-modal="true" aria-labelledby="passModalTitle" hidden>
+        <div class="auth-modal__backdrop" data-modal-close></div>
+        <div class="profile bf-remove-card" tabindex="-1">
+            <div class="profile__header">
+                <img src="../IMAGES/icons/arrow.svg" alt="Закрыть" class="profile__header--img profile-icon" data-modal-close role="button" tabindex="0">
+            </div>
+
+            <div class="profile__title">
+                <h2 class="visually-hidden" id="passModalTitle">Смена пароля BOCHFLIX REMOVE</h2>
+                <div class="profile__title--logo bf-remove-card__logo">
+                    <img src="../IMAGES/logos/bochflix-remove.webp" alt="BOCHFLIX REMOVE" class="profile__title--img">
+                </div>
+            </div>
+
+            <form class="profile__main" id="changePasswordForm" novalidate>
+                <div class="profile__field">
+                    <div class="input-box input-box--password">
+                        <span class="input-box__icon input-box__icon--lock" aria-hidden="true">
+                            <svg class="lock-svg" viewBox="0 0 1600 1600" fill="none">
+                                <path class="lock-shackle" pathLength="100" d="M475 690V415C475 235 555 188 800 188C1045 188 1125 235 1125 415V690" stroke="currentColor" stroke-width="138" stroke-linecap="round" stroke-linejoin="round"/>
+                                <rect class="lock-body" x="210" y="690" width="1180" height="788" rx="130" stroke="currentColor" stroke-width="138" stroke-linecap="round" stroke-linejoin="round"/>
+                                <path class="lock-keyhole" d="M800 975V1195" stroke="currentColor" stroke-width="145" stroke-linecap="round"/>
+                            </svg>
+                        </span>
+                        <input type="password" class="profile__main--input" id="curPassInput" placeholder="Текущий пароль" autocomplete="current-password" required>
+                    </div>
+                </div>
+
+                <div class="profile__field">
+                    <div class="input-box input-box--password">
+                        <span class="input-box__icon input-box__icon--lock" aria-hidden="true">
+                            <svg class="lock-svg" viewBox="0 0 1600 1600" fill="none">
+                                <path class="lock-shackle" pathLength="100" d="M475 690V415C475 235 555 188 800 188C1045 188 1125 235 1125 415V690" stroke="currentColor" stroke-width="138" stroke-linecap="round" stroke-linejoin="round"/>
+                                <rect class="lock-body" x="210" y="690" width="1180" height="788" rx="130" stroke="currentColor" stroke-width="138" stroke-linecap="round" stroke-linejoin="round"/>
+                                <path class="lock-keyhole" d="M800 975V1195" stroke="currentColor" stroke-width="145" stroke-linecap="round"/>
+                            </svg>
+                        </span>
+                        <input type="password" class="profile__main--input" id="newPassInput" placeholder="Новый пароль (от 8 симв.)" autocomplete="new-password" required>
+                    </div>
+                </div>
+
+                <div class="profile__field">
+                    <div class="input-box input-box--password">
+                        <span class="input-box__icon input-box__icon--lock" aria-hidden="true">
+                            <svg class="lock-svg" viewBox="0 0 1600 1600" fill="none">
+                                <path class="lock-shackle" pathLength="100" d="M475 690V415C475 235 555 188 800 188C1045 188 1125 235 1125 415V690" stroke="currentColor" stroke-width="138" stroke-linecap="round" stroke-linejoin="round"/>
+                                <rect class="lock-body" x="210" y="690" width="1180" height="788" rx="130" stroke="currentColor" stroke-width="138" stroke-linecap="round" stroke-linejoin="round"/>
+                                <path class="lock-keyhole" d="M800 975V1195" stroke="currentColor" stroke-width="145" stroke-linecap="round"/>
+                            </svg>
+                        </span>
+                        <input type="password" class="profile__main--input" id="confirmPassInput" placeholder="Повторите новый пароль" autocomplete="new-password" required>
+                    </div>
+                </div>
+
+                <label class="password-toggle" for="showChangePassCheckbox">
+                    <input type="checkbox" id="showChangePassCheckbox" class="password-toggle__native">
+                    <span class="password-toggle__box" aria-hidden="true">
+                        <svg class="password-toggle__check" viewBox="0 0 24 24" fill="none">
+                            <path d="M5 12.5L9.8 17.2L19 7" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </span>
+                    <span class="password-toggle__text">Показать пароль</span>
+                </label>
+
+                <span class="bf-field-error bf-remove-card__error" id="errChangePassword" hidden></span>
+
+                <button type="submit" class="profile__main--btn" id="btnSubmitChangePassword">
+                    <span class="btn-text">Обновить пароль</span>
+                </button>
+            </form>
+
+            <div class="profile__line"></div>
+            <p class="profile__footer bf-remove-card__footer">
+                После обновления пароля все остальные активные сессии будут завершены.
+            </p>
+        </div>
+    </div>
+
+    <!-- ========================================================================== -->
+    <!-- МОДАЛКА 7: ВХОД В АДМИН-СЕССИЮ (2-Й УРОВЕНЬ JWT / admin.db)                -->
+    <!-- ========================================================================== -->
+    <div class="bf-modal auth-modal bf-remove-modal" id="adminElevateModal" role="dialog" aria-modal="true" aria-labelledby="adminElevateModalTitle" hidden>
+        <div class="auth-modal__backdrop" data-modal-close></div>
+        <div class="profile bf-remove-card" tabindex="-1">
+            <div class="profile__header">
+                <img src="../IMAGES/icons/arrow.svg" alt="Закрыть" class="profile__header--img profile-icon" data-modal-close role="button" tabindex="0">
+            </div>
+
+            <div class="profile__title">
+                <h2 class="visually-hidden" id="adminElevateModalTitle">Вход в админ-панель BOCHFLIX</h2>
+                <div class="profile__title--logo bf-remove-card__logo">
+                    <img src="../IMAGES/logos/bochflix-admin.webp" alt="BOCHFLIX ADMIN" class="profile__title--img">
+                </div>
+            </div>
+
+            <form class="profile__main" id="adminElevateForm" novalidate>
+                <div class="profile__field">
+                    <div class="input-box input-box--password">
+                        <span class="input-box__icon input-box__icon--lock" aria-hidden="true">
+                            <svg class="lock-svg" viewBox="0 0 1600 1600" fill="none">
+                                <path class="lock-shackle" pathLength="100" d="M475 690V415C475 235 555 188 800 188C1045 188 1125 235 1125 415V690" stroke="currentColor" stroke-width="138" stroke-linecap="round" stroke-linejoin="round"/>
+                                <rect class="lock-body" x="210" y="690" width="1180" height="788" rx="130" stroke="currentColor" stroke-width="138" stroke-linecap="round" stroke-linejoin="round"/>
+                                <path class="lock-keyhole" d="M800 975V1195" stroke="currentColor" stroke-width="145" stroke-linecap="round"/>
+                            </svg>
+                        </span>
+                        <input type="password" class="profile__main--input" id="adminElevatePasswordInput" placeholder="Пароль администратора" autocomplete="current-password" required>
+                    </div>
+                </div>
+
+                <label class="password-toggle" for="showAdminElevatePassCheckbox">
+                    <input type="checkbox" id="showAdminElevatePassCheckbox" class="password-toggle__native">
+                    <span class="password-toggle__box" aria-hidden="true">
+                        <svg class="password-toggle__check" viewBox="0 0 24 24" fill="none">
+                            <path d="M5 12.5L9.8 17.2L19 7" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </span>
+                    <span class="password-toggle__text">Показать пароль</span>
+                </label>
+
+                <span class="bf-field-error bf-remove-card__error" id="errAdminElevate" hidden></span>
+
+                <button type="submit" class="profile__main--btn" id="btnSubmitAdminElevate">
+                    <span class="btn-text">Войти в админ-панель</span>
+                </button>
+            </form>
+
+            <div class="profile__line"></div>
+            <p class="profile__footer bf-remove-card__footer">
+                Сессия действует 1 час без автопродления. После 3 неверных попыток доступ блокируется до смены пароля на сервере.
+            </p>
+        </div>
+    </div>
+
+    <div class="bf-toast-stack" id="bfToastStack" aria-live="polite" aria-atomic="true"></div>
+
+    <div class="header-search" role="search" aria-hidden="true">
+        <div class="header-search__stage">
+            <button type="button" class="header-search__back" aria-label="Закрыть поиск">
+                <img src="../IMAGES/icons/arrow.svg" alt="" class="header-search__back-icon">
+            </button>
+            <div class="header-search__field">
+                <input type="search" class="header-search__input" placeholder="Поиск фильмов и сериалов..."
+                    autocomplete="off" spellcheck="false" enterkeyhint="search"
+                    aria-label="Поиск фильмов и сериалов">
+                <button type="button" class="header-search__clear" aria-label="Очистить запрос">&times;</button>
+                <img src="../IMAGES/icons/lupa_w.svg" alt="" class="header-search__icon" aria-hidden="true">
+            </div>
+            <div class="header-search__dropdown" role="listbox" aria-label="Результаты поиска" hidden></div>
+        </div>
+    </div>
+
+    <script defer src="../JS/auth-client.js"></script>
+    <script defer src="../JS/mobile-nav-transitions.js?v=5"></script>
+    <script defer src="../JS/user-data.js?v=2"></script>
+    <script defer src="../JS/auth-modal.js?v=2"></script>
+    <script defer src="../JS/profile-modal.js?v=3"></script>
+    <script defer src="../JS/cookie-banner.js"></script>
+    <script defer src="../JS/dot-wave-bg.js"></script>
+    <script defer src="../JS/header-search.js?v=8"></script>
+    <script defer src="../JS/profile.js?v=8"></script>
+</body>
+
+</html>

@@ -10,13 +10,15 @@ CLI-утилита для интерактивного наполнения и �
 6. Предпоказ карточки и подтверждение сохранения в БД.
 """
 
+import re
 import sys
 import shutil
 import argparse
 import subprocess
 from pathlib import Path
-from typing import Optional, List, Tuple
+from typing import Optional, List, Tuple, Dict, Any
 
+from auth.config import get_settings as get_auth_settings
 from backend.config import BASE_DIR, settings
 from backend.database import SessionLocal, init_db
 from backend.models import Movie, Category, Episode, resolve_icon_url
@@ -36,12 +38,21 @@ from backend.utils.video_meta import (
     normalize_duration_str,
     normalize_quality_str,
 )
+from user_data.db import open_connection
+from user_data.shorts_config import get_media_dir
+from user_data.shorts_db import (
+    admin_create_short,
+    admin_delete_short,
+    cleanup_deleted_shorts_user_data,
+    init_shorts_db,
+    invalidate_shorts_feed_cache,
+)
 
 try:
-    from scripts.remux_to_monolithic import is_fragmented_mp4, remux_file_to_monolithic
+    from scripts.remux_to_monolithic import ensure_monolithic_mp4, is_fragmented_mp4, remux_file_to_monolithic
 except ImportError:
     sys.path.insert(0, str(BASE_DIR))
-    from scripts.remux_to_monolithic import is_fragmented_mp4, remux_file_to_monolithic
+    from scripts.remux_to_monolithic import ensure_monolithic_mp4, is_fragmented_mp4, remux_file_to_monolithic
 
 
 def check_and_remux_video(video_path: Path) -> bool:
@@ -88,8 +99,9 @@ POSTER_STORAGE_DIR = BASE_DIR / "media" / "posters"
 BANNER_STORAGE_DIR = BASE_DIR / "media" / "banners"
 LOGO_STORAGE_DIR = BASE_DIR / "media" / "logos"
 TRAILER_STORAGE_DIR = BASE_DIR / "media" / "trailers"
+SHORTS_STORAGE_DIR = BASE_DIR / "media" / "shorts"
 
-for _dir in (VIDEO_STORAGE_DIR, POSTER_STORAGE_DIR, BANNER_STORAGE_DIR, LOGO_STORAGE_DIR, TRAILER_STORAGE_DIR):
+for _dir in (VIDEO_STORAGE_DIR, POSTER_STORAGE_DIR, BANNER_STORAGE_DIR, LOGO_STORAGE_DIR, TRAILER_STORAGE_DIR, SHORTS_STORAGE_DIR):
     _dir.mkdir(parents=True, exist_ok=True)
 
 
@@ -957,6 +969,12 @@ def show_movie(pnr: str):
             for ep in eps:
                 t_part = f" — {ep.title}" if ep.title else ""
                 print(f"  S{ep.season:02d}E{ep.episode:02d}{t_part} ({ep.duration}, {ep.quality}) -> {ep.video_url}")
+        short_rows = _fetch_shorts_for_movie_id(movie.id)
+        if short_rows:
+            print("-" * 74)
+            print(f" Кино-shorts ({len(short_rows)}):")
+            for sr in short_rows:
+                print(f"  #{sr['shorts_id']} -> {sr['shorts_path']} ({sr['created_at']})")
         print("=" * 74 + "\n")
     finally:
         db.close()
@@ -1032,11 +1050,17 @@ def delete_movie_by_pnr(pnr: str):
 
         confirm = input(f"Удалить фильм '{movie.title}' (PNR: {clean_pnr}) из базы данных? (y/n): ").strip().lower()
         if confirm in ("y", "yes", "д", "да"):
+            movie_id_to_clean = movie.id
+            attached_shorts = _fetch_shorts_for_movie_id(movie_id_to_clean)
             db.delete(movie)
             db.commit()
+            if attached_shorts:
+                auth_cfg = get_auth_settings()
+                cleanup_deleted_shorts_user_data(auth_cfg, [int(s["shorts_id"]) for s in attached_shorts])
+                invalidate_shorts_feed_cache(auth_cfg)
             print(f"\n[+] Фильм '{movie.title}' (PNR: {clean_pnr}) успешно удален из базы.")
 
-            del_files = input("Удалить связанные медиафайлы с диска (видео, постер, баннеры, логотип, трейлер)? (y/n) [n]: ").strip().lower()
+            del_files = input("Удалить связанные медиафайлы с диска (видео, шортсы, постер, баннеры, логотип, трейлер)? (y/n) [n]: ").strip().lower()
             if del_files in ("y", "yes", "д", "да"):
                 deleted_count = 0
                 for subdir in ("video", "posters", "banners", "logos", "trailers"):
@@ -1049,6 +1073,17 @@ def delete_movie_by_pnr(pnr: str):
                                 deleted_count += 1
                             except Exception as e:
                                 print(f"  [!] Не удалось удалить {f}: {e}")
+                shorts_folder = get_media_dir() / "shorts"
+                for sr in attached_shorts:
+                    rel_name = str(sr["shorts_path"]).removeprefix("/media/shorts/")
+                    sf = (shorts_folder / rel_name).resolve()
+                    if sf.is_file() and sf.is_relative_to(shorts_folder.resolve()):
+                        try:
+                            sf.unlink()
+                            print(f"  [-] Удален шортс: media/shorts/{sf.name}")
+                            deleted_count += 1
+                        except Exception as e:
+                            print(f"  [!] Не удалось удалить {sf}: {e}")
                 print(f"  Удалено связанных файлов: {deleted_count}\n")
             else:
                 print("  Медиафайлы на диске сохранены.\n")
@@ -1211,6 +1246,388 @@ def manage_ratings_interactive() -> None:
             db.close()
 
 
+# ==============================================================================
+# УПРАВЛЕНИЕ И ВЫГРУЗКА КИНО-SHORTS (выбор фильма по PNR + монолитный MP4)
+# ==============================================================================
+
+_SHORT_SEQ_RE = re.compile(r"^([1-9]\d*)_(\d+)\.mp4$", re.IGNORECASE)
+
+
+def _fetch_shorts_counts_by_movie() -> Dict[int, int]:
+    """Возвращает словарь movie_id -> количество зарегистрированных шортсов."""
+    auth_cfg = get_auth_settings()
+    movies_db = Path(auth_cfg.MOVIES_DB_PATH)
+    if not movies_db.is_file():
+        return {}
+    counts: Dict[int, int] = {}
+    with open_connection(movies_db, auth_cfg.SQLITE_BUSY_TIMEOUT_MS, readonly=True) as conn:
+        has_tbl = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='Shorts' LIMIT 1"
+        ).fetchone()
+        if has_tbl is None:
+            return {}
+        for row in conn.execute("SELECT movie_id, COUNT(*) AS cnt FROM Shorts GROUP BY movie_id").fetchall():
+            counts[int(row["movie_id"])] = int(row["cnt"] or 0)
+    return counts
+
+
+def _fetch_shorts_for_movie_id(movie_id: int) -> List[Dict[str, Any]]:
+    """Возвращает список шортсов указанного фильма из таблицы Shorts."""
+    auth_cfg = get_auth_settings()
+    movies_db = Path(auth_cfg.MOVIES_DB_PATH)
+    if not movies_db.is_file():
+        return []
+    with open_connection(movies_db, auth_cfg.SQLITE_BUSY_TIMEOUT_MS, readonly=True) as conn:
+        has_tbl = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='Shorts' LIMIT 1"
+        ).fetchone()
+        if has_tbl is None:
+            return []
+        rows = conn.execute(
+            "SELECT shorts_id, movie_id, shorts_path, created_at FROM Shorts WHERE movie_id = ? ORDER BY shorts_id ASC",
+            (int(movie_id),),
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
+def _next_short_filename(movie_id: int, shorts_dir: Path, movies_db_path: Path, busy_timeout_ms: int) -> Tuple[str, str]:
+    """Подбирает следующий свободный номер `{movie_id}_{N}.mp4` по диску и таблице Shorts."""
+    max_seq = 0
+    if shorts_dir.is_dir():
+        for entry in shorts_dir.iterdir():
+            if not entry.is_file():
+                continue
+            m = _SHORT_SEQ_RE.match(entry.name)
+            if m and int(m.group(1)) == int(movie_id):
+                max_seq = max(max_seq, int(m.group(2)))
+
+    if movies_db_path.is_file():
+        with open_connection(movies_db_path, busy_timeout_ms, readonly=True) as conn:
+            has_tbl = conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='Shorts' LIMIT 1"
+            ).fetchone()
+            if has_tbl is not None:
+                for row in conn.execute(
+                    "SELECT shorts_path FROM Shorts WHERE movie_id = ?",
+                    (int(movie_id),),
+                ).fetchall():
+                    fname = Path(str(row["shorts_path"])).name
+                    m = _SHORT_SEQ_RE.match(fname)
+                    if m and int(m.group(1)) == int(movie_id):
+                        max_seq = max(max_seq, int(m.group(2)))
+
+    next_seq = max_seq + 1
+    filename = f"{int(movie_id)}_{next_seq}.mp4"
+    return filename, f"/media/shorts/{filename}"
+
+
+def upload_short_for_pnr(
+    pnr: str,
+    source_video: Path,
+    *,
+    media_dir: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """
+    Выгружает видеофайл шортса для фильма по его PNR:
+      1. Находит фильм по PNR в БД;
+      2. Конвертирует/перепаковывает видео в монолитный faststart MP4 в media/shorts/{movie_id}_{N}.mp4;
+      3. Регистрирует запись в таблице Shorts и сбрасывает кэш ленты.
+    Возвращает словарь созданной карточки шорта.
+    """
+    auth_cfg = get_auth_settings()
+    init_shorts_db(auth_cfg)
+
+    clean_pnr = pnr.strip().upper()
+    src = Path(source_video).expanduser().resolve()
+    if not src.is_file():
+        raise FileNotFoundError(f"Видеофайл не найден: {src}")
+
+    movies_db = Path(auth_cfg.MOVIES_DB_PATH).resolve()
+    with open_connection(movies_db, auth_cfg.SQLITE_BUSY_TIMEOUT_MS, readonly=True) as conn:
+        mrow = conn.execute(
+            "SELECT id, pnr, title FROM movies WHERE UPPER(pnr) = ? LIMIT 1",
+            (clean_pnr,),
+        ).fetchone()
+    if mrow is None:
+        raise LookupError(f"Фильм/сериал с PNR '{clean_pnr}' не найден в БД.")
+
+    movie_id = int(mrow["id"])
+    resolved_media = (media_dir or get_media_dir()).resolve()
+    shorts_dir = resolved_media / "shorts"
+    shorts_dir.mkdir(parents=True, exist_ok=True)
+
+    filename, web_path = _next_short_filename(movie_id, shorts_dir, movies_db, auth_cfg.SQLITE_BUSY_TIMEOUT_MS)
+    dest_mp4 = (shorts_dir / filename).resolve()
+
+    ok = ensure_monolithic_mp4(src, dest_mp4)
+    if not ok or not dest_mp4.is_file():
+        raise RuntimeError(f"Не удалось преобразовать '{src.name}' в монолитный faststart MP4.")
+
+    is_frag, has_faststart = is_fragmented_mp4(dest_mp4)
+    if is_frag or not has_faststart:
+        try:
+            dest_mp4.unlink()
+        except OSError:
+            pass
+        raise RuntimeError(f"Результирующий файл '{dest_mp4.name}' не прошёл проверку монолитного MP4 (faststart).")
+
+    try:
+        card = admin_create_short(auth_cfg, movie_id, web_path, media_dir=resolved_media)
+    except Exception:
+        try:
+            dest_mp4.unlink()
+        except OSError:
+            pass
+        raise
+
+    return card
+
+
+def upload_shorts_interactive(pnr: Optional[str] = None, video_paths: Optional[List[str]] = None) -> None:
+    """Интерактивная (и CLI) выгрузка шортсов к фильму по PNR с конвертацией в монолитный MP4."""
+    init_db()
+    auth_cfg = get_auth_settings()
+    init_shorts_db(auth_cfg)
+
+    db = SessionLocal()
+    try:
+        movies = db.query(Movie).order_by(Movie.id.asc()).all()
+        if not movies:
+            print("\n[!] В базе данных пока нет фильмов. Сначала добавьте фильм через пункт 1.\n")
+            return
+
+        shorts_counts = _fetch_shorts_counts_by_movie()
+        movie: Optional[Movie] = None
+
+        if pnr:
+            clean_pnr = pnr.strip().upper()
+            movie = db.query(Movie).filter(Movie.pnr == clean_pnr).first()
+            if not movie:
+                print(f"\n[X] Фильм/сериал с PNR '{clean_pnr}' не найден в БД.\n")
+                return
+        else:
+            print("\n" + "=" * 78)
+            print("        ВЫГРУЗКА КИНО-SHORTS (ВЫБОР ФИЛЬМА ПО PNR -> МОНОЛИТНЫЙ MP4)")
+            print("=" * 78)
+            print(f"{'PNR':<8} | {'ID':<4} | {'ШОРТСОВ':<8} | {'ТИП':<8} | {'НАЗВАНИЕ'}")
+            print("-" * 78)
+            for m in movies:
+                cnt = shorts_counts.get(m.id, 0)
+                kind = "Сериал" if m.is_series else "Фильм"
+                print(f"{m.pnr:<8} | {m.id:<4} | {cnt:<8} | {kind:<8} | {m.title}")
+            print("-" * 78)
+
+            while True:
+                raw_pnr = input("\nВведите 6-значный PNR фильма (или 'q' для отмены): ").strip().upper()
+                if not raw_pnr or raw_pnr in ("Q", "QUIT", "EXIT", "0"):
+                    print("[-] Выгрузка шортсов отменена.\n")
+                    return
+                movie = db.query(Movie).filter(Movie.pnr == raw_pnr).first()
+                if movie:
+                    break
+                print(f"  [X] Фильм с PNR '{raw_pnr}' не найден. Проверьте код из таблицы выше.")
+
+        assert movie is not None
+        existing_cnt = shorts_counts.get(movie.id, 0)
+        print(
+            f"\n[OK] Выбран фильм: \033[1m{movie.title}\033[0m "
+            f"[PNR: \033[1;32m{movie.pnr}\033[0m, ID: {movie.id}, уже загружено шортсов: {existing_cnt}]"
+        )
+
+        # Неинтерактивный пакетный режим: пути переданы аргументами CLI
+        if video_paths:
+            uploaded = 0
+            for raw_p in video_paths:
+                src = Path(clean_input_path(raw_p)).expanduser().resolve()
+                try:
+                    card = upload_short_for_pnr(movie.pnr, src)
+                    size_mb = (get_media_dir() / "shorts" / Path(card["video_url"]).name).stat().st_size / (1024 * 1024)
+                    print(
+                        f"  \033[1;32m[+] Выгружен шортс #{card['shorts_id']}:\033[0m "
+                        f"{card['video_url']} ({size_mb:.2f} МБ, монолитный faststart MP4)"
+                    )
+                    uploaded += 1
+                except Exception as exc:
+                    print(f"  [X] Ошибка для '{raw_p}': {exc}")
+            print(f"\n[+] Готово. Выгружено шортсов: {uploaded}/{len(video_paths)}.\n")
+            return
+
+        # Интерактивный режим (поддерживает добавление нескольких шортсов подряд)
+        while True:
+            raw_video = input("\nУкажите путь к видеофайлу шортса (или перетащите из Finder, 'q' — выход): ").strip()
+            if not raw_video or raw_video.lower() in ("q", "quit", "exit"):
+                print("\n[+] Выгрузка шортсов завершена.\n")
+                break
+
+            src_path = Path(clean_input_path(raw_video)).expanduser().resolve()
+            if not src_path.is_file():
+                print(f"  [X] Файл не найден: {src_path}")
+                continue
+
+            try:
+                meta = extract_video_metadata(src_path)
+                w, h = int(meta.get("width") or 0), int(meta.get("height") or 0)
+                print(
+                    f"  [*] Обнаружено видео: {w}x{h}, "
+                    f"{meta.get('duration_seconds', 0)} сек, "
+                    f"{meta.get('file_size_bytes', 0) / (1024 * 1024):.2f} МБ"
+                )
+                if w > 0 and h > 0 and w > h:
+                    print("  [i] Видео горизонтальное — плеер Shorts корректно отобразит его в чёрной рамке 9:16.")
+            except Exception as meta_err:
+                print(f"  [i] Предпросмотр метаданных пропущен ({meta_err}), продолжаем конвертацию...")
+
+            try:
+                card = upload_short_for_pnr(movie.pnr, src_path)
+            except Exception as exc:
+                print(f"  [X] Не удалось выгрузить шортс: {exc}")
+                retry = input("  Попробовать другой файл? (y/n) [y]: ").strip().lower()
+                if retry in ("n", "no", "н", "нет"):
+                    break
+                continue
+
+            dest_file = get_media_dir() / "shorts" / Path(card["video_url"]).name
+            size_mb = dest_file.stat().st_size / (1024 * 1024) if dest_file.is_file() else 0.0
+            print("\n" + "=" * 74)
+            print(f"  \033[1;32m[+] ШОРТС УСПЕШНО ВЫГРУЖЕН В БД!\033[0m")
+            print(f"      Shorts ID:  \033[1m{card['shorts_id']}\033[0m")
+            print(f"      Фильм:      {card['movie_title']} [{card['movie_pnr']}]")
+            print(f"      Файл (MP4): {card['video_url']} ({size_mb:.2f} МБ, монолитный faststart)")
+            print("=" * 74)
+
+            more = input("\nВыгрузить ещё один шортс для этого фильма? (y/n) [n]: ").strip().lower()
+            if more not in ("y", "yes", "д", "да"):
+                print("\n[+] Выгрузка шортсов завершена.\n")
+                break
+    finally:
+        db.close()
+
+
+def list_shorts(pnr: Optional[str] = None) -> None:
+    """Выводит таблицу всех зарегистрированных шортсов (или отфильтрованных по PNR)."""
+    init_db()
+    auth_cfg = get_auth_settings()
+    init_shorts_db(auth_cfg)
+    movies_db = Path(auth_cfg.MOVIES_DB_PATH)
+    shorts_root = (get_media_dir() / "shorts").resolve()
+
+    clean_pnr = pnr.strip().upper() if pnr else None
+    with open_connection(movies_db, auth_cfg.SQLITE_BUSY_TIMEOUT_MS, readonly=True) as conn:
+        if clean_pnr:
+            rows = conn.execute(
+                """
+                SELECT s.shorts_id, s.movie_id, m.pnr, m.title, s.shorts_path, s.created_at
+                FROM Shorts s
+                INNER JOIN movies m ON m.id = s.movie_id
+                WHERE UPPER(m.pnr) = ?
+                ORDER BY s.shorts_id ASC
+                """,
+                (clean_pnr,),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT s.shorts_id, s.movie_id, m.pnr, m.title, s.shorts_path, s.created_at
+                FROM Shorts s
+                INNER JOIN movies m ON m.id = s.movie_id
+                ORDER BY s.shorts_id ASC
+                """
+            ).fetchall()
+
+    if not rows:
+        suffix = f" для PNR '{clean_pnr}'" if clean_pnr else ""
+        print(f"\n[!] Шортсы{suffix} пока не найдены в БД.\n")
+        return
+
+    print(f"\nВсего шортсов: {len(rows)}")
+    print("-" * 126)
+    print(f"{'ID':<5} | {'PNR':<8} | {'СТАТУС ФАЙЛА':<20} | {'ПУТЬ':<28} | {'ФИЛЬМ'}")
+    print("-" * 126)
+    for r in rows:
+        rel = str(r["shorts_path"]).removeprefix("/media/shorts/")
+        fpath = (shorts_root / rel).resolve()
+        if not fpath.is_file():
+            fstatus = "ОТСУТСТВУЕТ"
+        else:
+            is_frag, faststart = is_fragmented_mp4(fpath)
+            if is_frag:
+                fstatus = "fMP4 (нужен remux)"
+            elif faststart:
+                fstatus = "OK монолитный"
+            else:
+                fstatus = "moov в конце"
+        print(f"{r['shorts_id']:<5} | {str(r['pnr'] or '-'):<8} | {fstatus:<20} | {str(r['shorts_path']):<28} | {r['title']}")
+    print("-" * 126 + "\n")
+
+
+def delete_short_by_id(shorts_id: int, *, delete_file: Optional[bool] = None) -> None:
+    """Удаляет шортс по ID (с очисткой реакций/сохранений/баллов и опциональным удалением файла)."""
+    init_db()
+    auth_cfg = get_auth_settings()
+    init_shorts_db(auth_cfg)
+    movies_db = Path(auth_cfg.MOVIES_DB_PATH)
+
+    with open_connection(movies_db, auth_cfg.SQLITE_BUSY_TIMEOUT_MS, readonly=True) as conn:
+        row = conn.execute(
+            """
+            SELECT s.shorts_id, s.shorts_path, m.pnr, m.title
+            FROM Shorts s
+            LEFT JOIN movies m ON m.id = s.movie_id
+            WHERE s.shorts_id = ?
+            LIMIT 1
+            """,
+            (int(shorts_id),),
+        ).fetchone()
+    if row is None:
+        print(f"\n[X] Шортс с ID {shorts_id} не найден в БД.\n")
+        return
+
+    report = admin_delete_short(auth_cfg, int(shorts_id))
+    print(
+        f"\n[+] Шортс #{shorts_id} ({row['title'] or '?'} [{row['pnr'] or '?'}]) удалён из БД. "
+        f"Очищено: реакций={report['removed_reactions']}, сохранений={report['removed_saved']}, "
+        f"списано баллов фильма={report['points_subtracted']}."
+    )
+
+    should_del_file = delete_file
+    if should_del_file is None:
+        ans = input(f"Удалить файл {row['shorts_path']} с диска? (y/n) [n]: ").strip().lower()
+        should_del_file = ans in ("y", "yes", "д", "да")
+
+    if should_del_file:
+        shorts_root = (get_media_dir() / "shorts").resolve()
+        rel = str(row["shorts_path"]).removeprefix("/media/shorts/")
+        target = (shorts_root / rel).resolve()
+        if target.is_file() and target.is_relative_to(shorts_root):
+            target.unlink()
+            print(f"  [-] Файл удалён: media/shorts/{target.name}\n")
+        else:
+            print("  [i] Файл на диске уже отсутствовал.\n")
+    else:
+        print("  Файл на диске сохранён.\n")
+
+
+def manage_shorts_menu() -> None:
+    """Подменю просмотра и удаления шортсов."""
+    print("\n--- УПРАВЛЕНИЕ КИНО-SHORTS ---")
+    print("  1) Показать все шортсы")
+    print("  2) Показать шортсы конкретного фильма по PNR")
+    print("  3) Удалить шортс по ID")
+    print("  0) Назад")
+    sub = input("Ваш выбор: ").strip()
+    if sub == "1":
+        list_shorts()
+    elif sub == "2":
+        pnr = input("Введите 6-значный PNR: ").strip()
+        if pnr:
+            list_shorts(pnr=pnr)
+    elif sub == "3":
+        list_shorts()
+        raw_id = input("Введите ID шортса для удаления: ").strip()
+        if raw_id.isdigit() and int(raw_id) >= 1:
+            delete_short_by_id(int(raw_id))
+
+
 def main_interactive_menu():
     """Главное интерактивное меню."""
     print_banner()
@@ -1226,6 +1643,8 @@ def main_interactive_menu():
         print("  8) Настроить / изменить иконку категории")
         print("  9) Инициализировать / проверить таблицы БД и выполнить миграцию")
         print(" 10) Привязать IMDb ID или синхронизировать рейтинги (OMDb API)")
+        print(" 11) Выгрузить шортс к фильму по PNR (автоконвертация в монолитный MP4)")
+        print(" 12) Список / удаление шортсов")
         print("  0) Выход")
 
         try:
@@ -1256,9 +1675,14 @@ def main_interactive_menu():
             manage_category_icon()
         elif choice == "9":
             init_db()
+            init_shorts_db(get_auth_settings())
             print("\n[+] Таблицы базы данных и миграции успешно проверены.\n")
         elif choice == "10":
             manage_ratings_interactive()
+        elif choice == "11":
+            upload_shorts_interactive()
+        elif choice == "12":
+            manage_shorts_menu()
         elif choice in ("0", "q", "exit"):
             print("Работа завершена.")
             break
@@ -1275,6 +1699,20 @@ def main():
     subparsers.add_parser("add", help="Интерактивно добавить фильм или сериал (с автопарсингом видео)")
     ep_parser = subparsers.add_parser("add-episode", help="Догрузить серии к существующему сериалу по PNR")
     ep_parser.add_argument("pnr", type=str, nargs="?", default=None, help="6-значный PNR сериала")
+
+    short_parser = subparsers.add_parser(
+        "add-short",
+        help="Выгрузить шортс(ы) для фильма по PNR с конвертацией в монолитный MP4",
+    )
+    short_parser.add_argument("pnr", type=str, nargs="?", default=None, help="6-значный PNR фильма/сериала")
+    short_parser.add_argument("videos", type=str, nargs="*", help="Путь(и) к исходным видеофайлам шортсов")
+
+    list_shorts_parser = subparsers.add_parser("list-shorts", help="Показать список шортсов (все или по PNR)")
+    list_shorts_parser.add_argument("--pnr", type=str, default=None, help="Отфильтровать по 6-значному PNR")
+
+    del_short_parser = subparsers.add_parser("delete-short", help="Удалить шортс по ID")
+    del_short_parser.add_argument("shorts_id", type=int, help="ID шортса (shorts_id)")
+    del_short_parser.add_argument("--delete-file", action="store_true", help="Также удалить MP4 файл с диска")
 
     subparsers.add_parser("list", help="Показать все фильмы и сериалы в БД")
     subparsers.add_parser("categories", help="Показать все категории")
@@ -1304,6 +1742,12 @@ def main():
         interactive_add_movie()
     elif args.command == "add-episode":
         add_episodes_to_existing_series(args.pnr)
+    elif args.command == "add-short":
+        upload_shorts_interactive(args.pnr, args.videos or None)
+    elif args.command == "list-shorts":
+        list_shorts(args.pnr)
+    elif args.command == "delete-short":
+        delete_short_by_id(args.shorts_id, delete_file=True if args.delete_file else None)
     elif args.command == "list":
         list_movies()
     elif args.command == "categories":
@@ -1312,6 +1756,7 @@ def main():
         manage_category_icon()
     elif args.command == "init":
         init_db()
+        init_shorts_db(get_auth_settings())
         print("[+] База данных успешно инициализирована.")
     elif args.command == "show":
         show_movie(args.pnr)

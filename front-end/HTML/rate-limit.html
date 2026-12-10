@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Слишком частые запросы — BOCHFLIX</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html, body {
+            width: 100%;
+            height: 100%;
+            background: #000000;
+            color: #ffffff;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            text-align: center;
+        }
+        .card {
+            max-width: 400px;
+            width: 100%;
+            padding: 28px 24px;
+            border-radius: 16px;
+            background: #111115;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 14px;
+        }
+        .brand {
+            font-size: 0.9rem;
+            font-weight: 900;
+            letter-spacing: 0.14em;
+            opacity: 0.6;
+        }
+        h1 {
+            font-size: 1.25rem;
+            font-weight: 800;
+            line-height: 1.25;
+        }
+        p {
+            font-size: 0.92rem;
+            line-height: 1.45;
+            color: rgba(255, 255, 255, 0.72);
+        }
+        .btn {
+            margin-top: 6px;
+            height: 44px;
+            padding: 0 24px;
+            border: none;
+            border-radius: 13px;
+            background: #ffffff;
+            color: #000000;
+            font-size: 0.92rem;
+            font-weight: 800;
+            cursor: pointer;
+            transition: transform 0.18s ease, opacity 0.18s ease;
+        }
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: default;
+        }
+        .btn:not(:disabled):hover {
+            transform: scale(1.03);
+        }
+    </style>
+</head>
+<body>
+    <main class="card" role="alert">
+        <div class="brand">BOCHFLIX</div>
+        <h1>Слишком частые запросы</h1>
+        <p>Сервер временно ограничил частоту обновлений страницы для защиты от перегрузки. Подождите пару секунд и повторите.</p>
+        <button type="button" class="btn" id="retry-btn" disabled>Повторить через 3 с</button>
+    </main>
+    <script>
+        (function () {
+            var btn = document.getElementById('retry-btn');
+            var left = 3;
+            var timer = setInterval(function () {
+                left -= 1;
+                if (left <= 0) {
+                    clearInterval(timer);
+                    btn.disabled = false;
+                    btn.textContent = 'Обновить страницу';
+                } else {
+                    btn.textContent = 'Повторить через ' + left + ' с';
+                }
+            }, 1000);
+            btn.addEventListener('click', function () {
+                window.location.reload();
+            });
+        })();
+    </script>
+</body>
+</html>

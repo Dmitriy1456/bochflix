@@ -10,15 +10,23 @@ import threading
 import time
 from collections import OrderedDict
 from contextlib import asynccontextmanager
-from typing import Callable, Optional
+from typing import Callable, List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Path as PathParam, Query, Request, Response, status
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.routing import APIRoute
 
 from auth.config import get_settings
 from auth.dependencies import get_current_uid, verify_csrf_origin
+from backend.config import settings as backend_settings
+from recommendations.hooks import (
+    emit_favorite_added,
+    emit_favorite_removed,
+    emit_progress_saved,
+    emit_watch_later_added,
+    emit_watch_later_removed,
+)
 
 from .db import (
     EpisodeNotFoundError,
@@ -55,6 +63,16 @@ from .models import (
     ProgressResponse,
     ProgressUpdateRequest,
     ShareStatusResponse,
+)
+from .android_instrument import (
+    AndroidFilmItem,
+    InvalidEpisodeQueryError,
+    MobileProfileResponse,
+    VideoFileNotFoundError,
+    get_android_film_detail,
+    get_android_films,
+    get_mobile_profile,
+    resolve_android_video_path,
 )
 
 logger = logging.getLogger("cinema.user_data.router")
@@ -243,7 +261,7 @@ async def update_movie_progress(
 ):
     settings = get_settings()
     try:
-        return await asyncio.to_thread(
+        result = await asyncio.to_thread(
             save_progress,
             settings,
             uid,
@@ -275,6 +293,15 @@ async def update_movie_progress(
         )
     except UserNotFoundError:
         _raise_user_not_found(request, uid)
+
+    await emit_progress_saved(
+        uid,
+        payload.movie_id,
+        payload.position,
+        finished=bool(result.get("finished")),
+        is_series_episode=(payload.season is not None and payload.episode is not None),
+    )
+    return result
 
 
 @user_router.get(
@@ -349,7 +376,7 @@ async def _handle_list_add(
 ) -> ListActionResponse:
     settings = get_settings()
     try:
-        await asyncio.to_thread(add_to_user_list, settings, uid, list_kind, movie_id)
+        added = await asyncio.to_thread(add_to_user_list, settings, uid, list_kind, movie_id)
     except MovieNotFoundError:
         log_user_data_error(request, "movie_not_found", uid=uid)
         raise HTTPException(
@@ -367,12 +394,22 @@ async def _handle_list_add(
         )
     except UserNotFoundError:
         _raise_user_not_found(request, uid)
+    if added:
+        if list_kind == "favorites":
+            await emit_favorite_added(uid, movie_id)
+        elif list_kind == "watch_later":
+            await emit_watch_later_added(uid, movie_id)
     return ListActionResponse(movie_id=movie_id, active=True)
 
 
 async def _handle_list_remove(uid: str, list_kind: str, movie_id: int) -> ListActionResponse:
     settings = get_settings()
-    await asyncio.to_thread(remove_from_user_list, settings, uid, list_kind, movie_id)
+    removed = await asyncio.to_thread(remove_from_user_list, settings, uid, list_kind, movie_id)
+    if removed:
+        if list_kind == "favorites":
+            await emit_favorite_removed(uid, movie_id)
+        elif list_kind == "watch_later":
+            await emit_watch_later_removed(uid, movie_id)
     return ListActionResponse(movie_id=movie_id, active=False)
 
 
@@ -613,5 +650,112 @@ async def read_public_favorites(
     return result
 
 
+android_router = APIRouter(route_class=UserDataAPIRoute, tags=["Android Mobile"])
+
+
+@android_router.get(
+    "/mobile/profile",
+    response_model=MobileProfileResponse,
+    summary="Профиль пользователя для Android с идентификатором владельца загрузок",
+)
+async def read_mobile_profile(
+    request: Request,
+    response: Response,
+    uid: str = Depends(get_current_uid),
+):
+    response.headers["Cache-Control"] = "no-store"
+    settings = get_settings()
+    try:
+        return await get_mobile_profile(settings, uid)
+    except UserNotFoundError:
+        _raise_user_not_found(request, uid)
+
+
+@android_router.get(
+    "/films",
+    response_model=List[AndroidFilmItem],
+    summary="Каталог фильмов и серий для Android-приложения",
+)
+async def read_android_films(
+    request: Request,
+    response: Response,
+    section: Optional[Literal["films", "series"]] = Query(default=None),
+    uid: str = Depends(get_current_uid),
+):
+    response.headers["Cache-Control"] = "no-store"
+    settings = get_settings()
+    return await get_android_films(settings, str(request.base_url), section)
+
+
+@android_router.get(
+    "/films/{film_id}",
+    response_model=AndroidFilmItem,
+    summary="Карточка фильма или серии для Android-приложения",
+)
+async def read_android_film_detail(
+    request: Request,
+    response: Response,
+    film_id: int = PathParam(..., ge=1),
+    season: Optional[int] = Query(default=None, ge=1),
+    episode: Optional[int] = Query(default=None, ge=1),
+    uid: str = Depends(get_current_uid),
+):
+    response.headers["Cache-Control"] = "no-store"
+    settings = get_settings()
+    try:
+        return await get_android_film_detail(
+            settings,
+            str(request.base_url),
+            film_id,
+            season,
+            episode,
+        )
+    except InvalidEpisodeQueryError:
+        log_user_data_error(request, "invalid_episode_query", uid=uid)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Укажите сезон и номер серии",
+        )
+    except MovieNotFoundError:
+        log_user_data_error(request, "movie_not_found", uid=uid)
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Фильм не найден",
+        )
+    except EpisodeNotFoundError:
+        log_user_data_error(request, "episode_not_found", uid=uid)
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Серия не найдена",
+        )
+
+
+@android_router.api_route(
+    "/video/{file_path:path}",
+    methods=["GET", "HEAD"],
+    include_in_schema=False,
+)
+async def stream_android_video(
+    request: Request,
+    file_path: str,
+    uid: str = Depends(get_current_uid),
+):
+    """Отдаёт защищённый видеофайл для Android (поддерживает HTTP Range и .mp4/.webm)."""
+    try:
+        target = await resolve_android_video_path(backend_settings.MEDIA_DIR, file_path)
+    except VideoFileNotFoundError:
+        log_user_data_error(request, "video_not_found", uid=uid)
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Video not found",
+        )
+    return FileResponse(target, headers={"Cache-Control": "private, no-store"})
+
+
 router.include_router(user_router)
 router.include_router(public_router)
+router.include_router(android_router)
+
+from .shorts_router import shorts_router
+
+router.include_router(shorts_router)

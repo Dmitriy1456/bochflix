@@ -1,0 +1,2120 @@
+/* ==============================================================================
+ * BOCHFLIX — КИНО-SHORTS (базовые стили, боковое меню и десктопная сцена 9:16)
+ * ============================================================================== */
+
+:root {
+    --shorts-bg: #000000;
+    --shorts-text: #ffffff;
+    --shorts-muted: rgba(255, 255, 255, 0.84);
+    --glass-bg: rgba(20, 20, 24, 0.72);
+    --glass-bg-hover: rgba(40, 40, 48, 0.86);
+    --glass-border: 1px solid rgba(255, 255, 255, 0.16);
+    --glass-blur: blur(18px) saturate(140%);
+    --glass-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    --shorts-btn-size: 44px;
+    --shorts-btn-radius: 14px;
+    --shorts-action-size: 48px;
+    --shorts-transition: 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    --shorts-frame-h: min(calc(100dvh - 36px), 920px);
+    --shorts-frame-w: min(calc(var(--shorts-frame-h) * 9 / 16), calc(100vw - 170px));
+}
+
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+
+*::-webkit-scrollbar {
+    display: none;
+}
+
+html {
+    color-scheme: dark;
+    background: var(--shorts-bg);
+}
+
+html, body {
+    width: 100%;
+    height: 100%;
+    max-width: 100%;
+    overflow: hidden;
+}
+
+body.shorts-body {
+    margin: 0;
+    padding: 0;
+    background: var(--shorts-bg);
+    font-family: 'Namu', sans-serif;
+    font-weight: 900;
+    color: var(--shorts-text);
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* ==============================================================================
+ * 1. ОБОЛОЧКА И СТАНДАРТНОЕ БОКОВОЕ МЕНЮ (.aside) — 1-в-1 со style.css
+ * ============================================================================== */
+
+.wrapper {
+    display: flex;
+    flex-direction: row;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+}
+
+.shorts-main-wrapper {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    background: #000000;
+}
+
+.aside--mobile,
+.shorts-mobile-brand,
+.shorts-mobile-timeline {
+    display: none;
+}
+
+.aside {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 300px;
+    min-width: 300px;
+    height: 100vh;
+    height: 100dvh;
+    background-color: #000000;
+    border-right: .1px solid rgba(255, 255, 255, 0.5);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+    justify-content: start;
+    gap: 36px;
+    overflow-y: auto;
+    z-index: 100;
+    box-sizing: border-box;
+    transition: transform 0.3s ease, opacity .3s ease;
+    transform: translateX(0);
+    opacity: 1;
+}
+
+.wrapper--aside-collapsed .aside {
+    transform: translateX(-100%);
+    opacity: 0;
+    pointer-events: none;
+}
+
+.aside__top {
+    width: 100%;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.aside__top-logo-link {
+    display: block;
+    width: 60%;
+    line-height: 0;
+}
+
+.aside__top-logo {
+    width: 100%;
+    height: auto;
+    cursor: pointer;
+    display: block;
+}
+
+.aside__top-arrow {
+    cursor: pointer;
+    width: 1.7rem;
+    height: 1.7rem;
+    opacity: .5;
+    transition: opacity .3s ease, transform .3s ease;
+}
+
+.aside__top-arrow:hover {
+    opacity: 1;
+    transform: scale(1.1);
+}
+
+.aside__search {
+    width: 100%;
+}
+
+.aside__search-input {
+    width: 100%;
+    height: 50px;
+    background: url(../IMAGES/icons/lupa.svg) no-repeat 13px center / 1.7rem 1.7rem,
+                linear-gradient(90deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.05) 50%, rgba(255, 255, 255, 0.1) 100%);
+    border-radius: 25px;
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    padding-left: 50px;
+    padding-right: 15px;
+    font-family: 'Namu', sans-serif;
+    color: rgba(255, 255, 255, 0.7);
+    font-weight: 900;
+    font-size: 1rem;
+    outline: none;
+}
+
+.aside__home,
+.aside__library {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.aside__home-title,
+.aside__library-title {
+    font-size: 1.4rem;
+    font-weight: 900;
+    opacity: .5;
+    margin-bottom: 10px;
+}
+
+.aside-item {
+    cursor: pointer;
+    width: 236px;
+    height: 50px;
+    border-radius: 15px;
+    display: flex;
+    flex-direction: row;
+    gap: 10px;
+    opacity: .5;
+    align-items: center;
+    justify-content: start;
+    margin-left: 12px;
+    padding-left: 10px;
+    transition: opacity .3s ease, transform .3s ease, background-color .3s ease;
+}
+
+.aside-item.is-active {
+    opacity: 1;
+    background-color: rgba(255, 255, 255, 0.1);
+    transform: scale(1.1);
+}
+
+.aside__home-item.is-active .aside__home-item-img,
+.aside__library-item.is-active .aside__library-item-img {
+    display: none;
+}
+
+.aside__home-item.is-active .aside__home-item-img--hover,
+.aside__library-item.is-active .aside__library-item-img--hover {
+    display: block;
+}
+
+.aside-item img {
+    width: 1.7rem;
+    height: 1.7rem;
+    transition: visibility .3s ease;
+}
+
+.aside__home-item-img--hover,
+.aside__library-item-img--hover {
+    display: none;
+}
+
+.aside__item-text {
+    font-size: 1rem;
+    font-weight: 900;
+}
+
+@media (hover: hover) {
+    .aside-item:hover {
+        opacity: 1;
+        background-color: rgba(255, 255, 255, 0.1);
+        transform: scale(1.1);
+    }
+
+    .aside-item.is-active:hover {
+        background-color: rgba(255, 255, 255, 0.14);
+        transform: scale(1.1);
+    }
+
+    .aside__home-item:hover .aside__home-item-img,
+    .aside__library-item:hover .aside__library-item-img {
+        display: none;
+    }
+
+    .aside__home-item:hover .aside__home-item-img--hover,
+    .aside__library-item:hover .aside__library-item-img--hover {
+        display: block;
+    }
+}
+
+/* Кнопка возврата свёрнутого бокового меню и единый логотип слева вверху (1-в-1 с .header__left в style.css) */
+.shorts-aside-opener {
+    position: fixed;
+    top: 20px;
+    left: 20px;
+    z-index: 95;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 5px;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(-16px);
+    transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.wrapper--aside-collapsed .shorts-aside-opener {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateX(0);
+    transition-delay: 0.24s;
+}
+
+.shorts-aside-opener-btn {
+    width: 1.7rem;
+    height: 1.7rem;
+    padding: 0;
+    margin: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    box-shadow: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    opacity: 0.5;
+    transition: opacity 0.3s ease, transform 0.3s ease;
+    flex-shrink: 0;
+}
+
+.shorts-aside-opener-btn img {
+    width: 1.7rem;
+    height: 1.7rem;
+    display: block;
+    pointer-events: none;
+}
+
+.shorts-aside-opener-btn:hover {
+    opacity: 1;
+    transform: scale(1.1);
+}
+
+.shorts-aside-opener-btn:focus-visible {
+    opacity: 1;
+}
+
+.shorts-aside-opener-logo-link {
+    display: inline-flex;
+    align-items: center;
+    line-height: 0;
+}
+
+.shorts-aside-opener-logo {
+    display: block;
+    width: 160px;
+    height: auto;
+    cursor: pointer;
+}
+
+/* Правый верхний блок профиля / кнопки входа BOCHFLIX (1-в-1 со style.css) */
+.shorts-header-right {
+    position: fixed;
+    top: 18px;
+    right: 22px;
+    z-index: 95;
+    display: flex;
+    flex-direction: row;
+    gap: 15px;
+    align-items: center;
+}
+
+.header__right-button {
+    cursor: pointer;
+    width: 80px;
+    height: 40px;
+    border-radius: 15px;
+    background-color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.2rem;
+    font-weight: 900;
+    color: #000000;
+    transition: transform 0.25s ease, background-color 0.25s ease;
+}
+
+.header__right-button:hover {
+    transform: scale(1.06);
+}
+
+.header__right-profile {
+    width: 60px;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 30px;
+    border: 3.5px solid #ffffff;
+    background-color: #000000;
+    overflow: hidden;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.header__right-img {
+    width: 3rem;
+    height: 3rem;
+    transform: translateY(8px);
+    display: block;
+    pointer-events: none;
+}
+
+/* ==============================================================================
+ * 2. СЦЕНА И ВЕРТИКАЛЬНАЯ ЛЕНТА SHORTS (9:16, без умного освещения)
+ * ============================================================================== */
+
+.shorts-stage {
+    position: relative;
+    flex: 1;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    background: #000000;
+}
+
+.shorts-feed {
+    width: 100%;
+    height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scroll-snap-type: y mandatory;
+    scroll-behavior: smooth;
+    overscroll-behavior-y: contain;
+    scrollbar-width: none;
+}
+
+.short-slide {
+    width: 100%;
+    height: 100%;
+    min-height: 100%;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px 0;
+    position: relative;
+}
+
+/* Явные размеры 9:16 исключают баг WebKit/Safari с растягиванием flex-контейнера по ширине <video> */
+.short-unit {
+    position: relative;
+    display: block;
+    width: var(--shorts-frame-w);
+    height: calc(var(--shorts-frame-w) * 16 / 9);
+    max-height: var(--shorts-frame-h);
+    flex: 0 0 auto;
+}
+
+/* Строго 9:16 контейнер, всегда отцентрирован по экрану вне зависимости от бокового меню */
+.short-video-frame {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    background: #000000;
+    border-radius: 15px;
+    overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+/* Видео не 9:16 отображается с чёрными рамками (contain на #000) */
+.short-video {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: contain;
+    background: #000000;
+    pointer-events: none;
+}
+
+/* Мягкие градиенты для читаемости оверлея вверху и внизу */
+.short-video-frame::before,
+.short-video-frame::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    pointer-events: none;
+    z-index: 4;
+}
+
+.short-video-frame::before {
+    top: 0;
+    height: 112px;
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0.58) 0%, rgba(0, 0, 0, 0) 100%);
+}
+
+.short-video-frame::after {
+    bottom: 0;
+    height: 215px;
+    background: linear-gradient(0deg, rgba(0, 0, 0, 0.84) 0%, rgba(0, 0, 0, 0.36) 52%, rgba(0, 0, 0, 0) 100%);
+}
+
+/* Слой жестов поверх видео (двойной тап лайка в любом месте + удержание 2x) */
+.short-gesture-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 6;
+    cursor: pointer;
+    touch-action: pan-y;
+}
+
+.short-hearts-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 14;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+.short-heart-burst {
+    position: absolute;
+    width: 88px;
+    height: 88px;
+    transform: translate(-50%, -50%) scale(0.3);
+    pointer-events: none;
+    will-change: transform, opacity;
+    filter: drop-shadow(0 8px 22px rgba(0, 0, 0, 0.55));
+    animation: shortHeartBurst 720ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes shortHeartBurst {
+    0% {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(0.25) rotate(var(--heart-rot, -10deg));
+    }
+    24% {
+        opacity: 1;
+        transform: translate(-50%, -55%) scale(1.16) rotate(var(--heart-rot, -10deg));
+    }
+    46% {
+        opacity: 1;
+        transform: translate(-50%, -58%) scale(0.95) rotate(0deg);
+    }
+    100% {
+        opacity: 0;
+        transform: translate(-50%, -92%) scale(1.26) rotate(var(--heart-rot-end, 8deg));
+    }
+}
+
+/* Вспышка Play/Pause по центру при одиночном тапе (без рамки и blur, мягкое радиальное затемнение) */
+.short-play-flash {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 72px;
+    height: 72px;
+    border-radius: 0;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    transform: translate(-50%, -50%) scale(0.8);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 15;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #ffffff;
+    overflow: visible;
+}
+
+.short-play-flash::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 240%;
+    height: 240%;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: 0;
+    background: radial-gradient(
+        circle closest-side at 50% 50%,
+        rgba(0, 0, 0, 0.64) 0%,
+        rgba(0, 0, 0, 0.34) 30%,
+        rgba(0, 0, 0, 0.11) 56%,
+        rgba(0, 0, 0, 0) 78%
+    );
+}
+
+.short-play-flash.is-visible {
+    animation: shortPlayFlash 540ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.short-play-flash svg,
+.short-play-flash img {
+    position: relative;
+    z-index: 1;
+    width: 36px;
+    height: 36px;
+    display: block;
+    filter: drop-shadow(0 3px 14px rgba(0, 0, 0, 0.9));
+}
+
+.short-play-flash .flash-play-icon {
+    transform: translateX(2px);
+    filter: invert(1) drop-shadow(0 3px 14px rgba(0, 0, 0, 0.9));
+}
+
+@keyframes shortPlayFlash {
+    0% {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(0.72);
+    }
+    25% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1.04);
+    }
+    70% {
+        opacity: 0.95;
+        transform: translate(-50%, -50%) scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(1.12);
+    }
+}
+
+/* ==============================================================================
+ * 3. ВЕРХНИЙ ОВЕРЛЕЙ ВИДЕО: ГРОМКОСТЬ СПРАВА
+ * ============================================================================== */
+
+.short-top-bar {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    right: 14px;
+    z-index: 18;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    pointer-events: none;
+}
+
+.volume-control {
+    pointer-events: auto;
+    position: relative;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-end;
+}
+
+.glass-surface {
+    background: var(--glass-bg);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    border: var(--glass-border);
+    box-shadow: var(--glass-shadow);
+}
+
+.glass-btn {
+    position: relative;
+    z-index: 1;
+    height: var(--shorts-btn-size);
+    min-width: var(--shorts-btn-size);
+    padding: 0;
+    border-radius: var(--shorts-btn-radius);
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    overflow: visible;
+    transition: transform var(--shorts-transition);
+}
+
+.glass-btn--volume::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 210%;
+    height: 210%;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: 0;
+    background: radial-gradient(
+        circle closest-side at 50% 50%,
+        rgba(0, 0, 0, 0.54) 0%,
+        rgba(0, 0, 0, 0.28) 28%,
+        rgba(0, 0, 0, 0.08) 54%,
+        rgba(0, 0, 0, 0) 76%
+    );
+}
+
+.glass-btn:hover {
+    transform: scale(1.1);
+}
+
+.glass-btn:active {
+    transform: scale(0.94);
+}
+
+.btn-icon {
+    position: relative;
+    z-index: 1;
+    width: 29px;
+    height: 29px;
+    display: block;
+    object-fit: contain;
+    pointer-events: none;
+    filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.92));
+}
+
+.btn-icon-sm {
+    width: 21px;
+    height: 21px;
+    display: block;
+    object-fit: contain;
+    pointer-events: none;
+    filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.85));
+}
+
+.volume-control::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    right: 0;
+    width: var(--shorts-btn-size);
+    height: 14px;
+}
+
+.volume-drawer {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    width: 48px;
+    padding: 10px 0;
+    border-radius: 14px;
+    background: rgba(16, 16, 20, 0.92);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 9px;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateY(-8px) scaleY(0.92);
+    transform-origin: top center;
+    transition: opacity 0.22s ease,
+                transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+                visibility 0s 0.22s;
+    z-index: 30;
+}
+
+.volume-control.is-open .volume-drawer {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translateY(0) scaleY(1);
+    transition: opacity 0.22s ease,
+                transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+                visibility 0s;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .volume-control:hover .volume-drawer {
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+        transform: translateY(0) scaleY(1);
+        transition: opacity 0.22s ease,
+                    transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+                    visibility 0s;
+    }
+}
+
+.volume-percent {
+    font-size: 0.72rem;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    color: rgba(255, 255, 255, 0.94);
+    line-height: 1;
+}
+
+.volume-slider-track {
+    position: relative;
+    width: 26px;
+    height: 148px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    touch-action: none;
+}
+
+.volume-slider-track::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 5px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.24);
+}
+
+.volume-slider-fill {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 5px;
+    height: 100%;
+    border-radius: 999px;
+    background: #ffffff;
+    pointer-events: none;
+}
+
+.volume-slider-thumb {
+    position: absolute;
+    left: 50%;
+    bottom: 100%;
+    transform: translate(-50%, 50%);
+    width: 14px;
+    height: 14px;
+    border-radius: 5px;
+    background: #ffffff;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+    pointer-events: none;
+}
+
+.volume-mute-mini {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    padding: 0;
+    border-radius: 10px;
+    background: transparent;
+    border: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+/* Белая подсказка-облачко «Включить звук» (только когда браузер заблокировал автозапуск со звуком) */
+.short-sound-hint {
+    position: absolute;
+    top: 18px;
+    left: calc(100% + 16px);
+    z-index: 30;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 14px;
+    border: none;
+    border-radius: 13px;
+    background: #ffffff;
+    color: #000000;
+    font-family: inherit;
+    font-size: 0.82rem;
+    font-weight: 900;
+    line-height: 1.15;
+    white-space: nowrap;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.56);
+    cursor: pointer;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translateX(-6px) scale(0.95);
+    transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+                transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+                visibility 0s linear 0.24s;
+}
+
+.short-sound-hint-icon {
+    width: 17px;
+    height: 17px;
+    flex-shrink: 0;
+    display: block;
+    object-fit: contain;
+    filter: invert(1);
+    pointer-events: none;
+}
+
+.short-sound-hint::before {
+    content: "";
+    position: absolute;
+    left: -5px;
+    top: 50%;
+    width: 11px;
+    height: 11px;
+    background: #ffffff;
+    border-radius: 2px;
+    transform: translateY(-50%) rotate(45deg);
+    pointer-events: none;
+}
+
+body.is-auto-muted .short-slide.is-active .short-sound-hint {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translateX(0) scale(1);
+    transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+                transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+                visibility 0s linear 0s;
+}
+
+body.is-speed-2x-clean .short-sound-hint {
+    opacity: 0 !important;
+    pointer-events: none !important;
+}
+
+.short-sound-hint:hover {
+    background: #efefef;
+}
+
+.short-sound-hint:hover::before {
+    background: #efefef;
+}
+
+.short-sound-hint:active {
+    transform: scale(0.95);
+}
+
+/* ==============================================================================
+ * 4. НИЖНИЙ БЛОК ИНФОРМАЦИИ (компактная карточка фильма <= 50% ширины + описание) И ТАЙМЛАЙН
+ * ============================================================================== */
+
+.short-meta {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: 36px;
+    z-index: 12;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 7px;
+    pointer-events: none;
+    opacity: 1;
+    transform: translateY(0);
+    transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Ограничение ширины карточки фильма: не более половины ширины кадра (calc(50% + 16px) компенсирует left/right по 16px) */
+.short-movie-pill {
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    max-width: calc(50% + 16px);
+    overflow: hidden;
+    padding: 5px 12px 5px 5px;
+    border-radius: 12px;
+    background: #ffffff;
+    color: #000000;
+    text-decoration: none;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.52);
+    transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+.short-movie-pill:hover {
+    background: #ededed;
+    transform: translateY(-1px) scale(1.02);
+}
+
+.short-movie-pill:active {
+    transform: scale(0.97);
+}
+
+.short-movie-thumb {
+    width: 37px;
+    height: 46px;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #141418;
+    flex-shrink: 0;
+}
+
+.short-movie-thumb-img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+}
+
+.short-movie-pill-text {
+    min-width: 0;
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+}
+
+.short-movie-pill-title {
+    width: 100%;
+    max-width: 100%;
+    font-size: 0.92rem;
+    font-weight: 900;
+    line-height: 1.14;
+    color: #000000;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.short-movie-pill-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.74rem;
+    font-weight: 900;
+    line-height: 1.1;
+    color: #000000;
+    white-space: nowrap;
+}
+
+.short-movie-pill-cta-icon {
+    width: 10px;
+    height: 10px;
+    display: block;
+    flex-shrink: 0;
+}
+
+.short-description {
+    margin: 0;
+    max-width: 100%;
+    font-size: 0.78rem;
+    line-height: 1.28;
+    font-weight: 900;
+    color: rgba(255, 255, 255, 0.96);
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.92);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.short-description:empty {
+    display: none;
+}
+
+/* Волновой таймлайн Samsung One UI, прижатый к нижнему краю видео */
+.short-timeline-wrap {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 20;
+    padding: 16px 10px 8px;
+    cursor: pointer;
+    touch-action: none;
+    overflow: visible;
+}
+
+.short-timeline-track {
+    position: relative;
+    width: 100%;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.34);
+    overflow: visible;
+    transition: height 0.16s ease;
+}
+
+.short-timeline-wrap.is-scrubbing .short-timeline-track {
+    height: 7px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .short-timeline-wrap:hover .short-timeline-track {
+        height: 7px;
+    }
+}
+
+.short-timeline-buffered {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.26);
+    pointer-events: none;
+}
+
+.short-timeline-played {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: #ffffff;
+    box-shadow: 0 0 12px rgba(255, 255, 255, 0.58);
+    pointer-events: none;
+    z-index: 1;
+}
+
+.short-timeline-waves {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: 24px;
+    pointer-events: none;
+    z-index: 2;
+}
+
+/* Белый квадратный скруглённый ползунок проигрывателя */
+.short-timeline-thumb {
+    position: absolute;
+    top: 50%;
+    left: 0%;
+    transform: translate(-50%, -50%);
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+    background: #ffffff;
+    border: 2px solid #ffffff;
+    box-shadow: 0 0 12px rgba(255, 255, 255, 0.8), 0 2px 8px rgba(0, 0, 0, 0.72);
+    pointer-events: none;
+    z-index: 3;
+    transition: transform 0.16s ease;
+}
+
+.short-timeline-wrap.is-scrubbing .short-timeline-thumb {
+    transform: translate(-50%, -50%) scale(1.18);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .short-timeline-wrap:hover .short-timeline-thumb {
+        transform: translate(-50%, -50%) scale(1.18);
+    }
+}
+
+/* Подсказка времени перемотки: без плашки/рамки, белый текст на мягком радиальном затемнении */
+.short-timeline-tooltip {
+    position: absolute;
+    bottom: calc(100% + 4px);
+    left: 0;
+    transform: translateX(-50%) translateY(4px);
+    padding: 4px 10px;
+    border-radius: 0;
+    border: none;
+    background: transparent;
+    color: #ffffff;
+    font-size: 0.86rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 900;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.96);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s ease, transform 0.15s ease;
+    white-space: nowrap;
+    overflow: visible;
+    z-index: 4;
+}
+
+.short-timeline-tooltip::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 240%;
+    height: 290%;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: -1;
+    background: radial-gradient(
+        ellipse 50% 50% at 50% 50%,
+        rgba(0, 0, 0, 0.72) 0%,
+        rgba(0, 0, 0, 0.38) 32%,
+        rgba(0, 0, 0, 0.11) 56%,
+        rgba(0, 0, 0, 0) 78%
+    );
+}
+
+.short-timeline-wrap.is-scrubbing .short-timeline-tooltip,
+.short-timeline-wrap.is-tooltip-visible .short-timeline-tooltip {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .short-timeline-wrap:hover .short-timeline-tooltip {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+    }
+}
+
+/* ==============================================================================
+ * 5. КОЛОНКА ДЕЙСТВИЙ (чистые минималистичные иконки на мягком тёмном фоне)
+ * ============================================================================== */
+
+.short-actions {
+    position: absolute;
+    left: calc(100% + 16px);
+    bottom: 4px;
+    margin-left: 0;
+    padding-bottom: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    z-index: 24;
+    flex-shrink: 0;
+    opacity: 1;
+    transform: translateX(0);
+    transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Плавное скрытие описания, карточки фильма и боковых иконок при активном жесте скорости 2x */
+body.is-speed-2x-clean .short-meta {
+    opacity: 0;
+    transform: translateY(10px);
+    pointer-events: none;
+}
+
+body.is-speed-2x-clean .short-meta .short-movie-pill {
+    pointer-events: none;
+}
+
+body.is-speed-2x-clean .short-actions {
+    opacity: 0;
+    transform: translateX(12px);
+    pointer-events: none;
+}
+
+body.is-speed-2x-clean .short-actions .short-action-btn {
+    pointer-events: none;
+}
+
+.short-action-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    position: relative;
+}
+
+.short-action-btn {
+    width: var(--shorts-action-size);
+    height: var(--shorts-action-size);
+    border-radius: 14px;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+    color: #ffffff;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    cursor: pointer;
+    position: relative;
+    z-index: 1;
+    overflow: visible;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.short-action-btn::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 215%;
+    height: 215%;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: 0;
+    background: radial-gradient(
+        circle closest-side at 50% 50%,
+        rgba(0, 0, 0, 0.56) 0%,
+        rgba(0, 0, 0, 0.28) 28%,
+        rgba(0, 0, 0, 0.08) 54%,
+        rgba(0, 0, 0, 0) 76%
+    );
+}
+
+.short-action-btn:hover {
+    transform: scale(1.1);
+}
+
+.short-action-btn:active {
+    transform: scale(0.9);
+}
+
+.short-action-btn.is-active {
+    background: transparent;
+    border: none;
+}
+
+.short-action-btn.is-popping .short-action-icon {
+    animation: shortBtnPop 380ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes shortBtnPop {
+    0% { transform: scale(0.84); }
+    50% { transform: scale(1.24); }
+    100% { transform: scale(1); }
+}
+
+.short-action-icon {
+    position: relative;
+    z-index: 1;
+    width: 1.65rem;
+    height: 1.65rem;
+    display: block;
+    object-fit: contain;
+    pointer-events: none;
+    filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.92));
+}
+
+.short-action-label {
+    position: relative;
+    z-index: 1;
+    font-size: 0.78rem;
+    font-weight: 900;
+    line-height: 1.1;
+    color: rgba(255, 255, 255, 0.96);
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    white-space: nowrap;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.96), 0 2px 14px rgba(0, 0, 0, 0.88);
+}
+
+.short-speed-badge {
+    display: none;
+    position: absolute;
+    top: -1px;
+    right: -5px;
+    z-index: 2;
+    padding: 1px 4px;
+    border: none;
+    background: transparent;
+    color: #ffffff;
+    font-size: 0.68rem;
+    font-weight: 900;
+    line-height: 1.05;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.98), 0 0 12px rgba(0, 0, 0, 0.95);
+    pointer-events: none;
+    overflow: visible;
+}
+
+.short-speed-badge::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 240%;
+    height: 260%;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: -1;
+    background: radial-gradient(
+        ellipse 50% 50% at 50% 50%,
+        rgba(0, 0, 0, 0.78) 0%,
+        rgba(0, 0, 0, 0.36) 38%,
+        rgba(0, 0, 0, 0) 76%
+    );
+}
+
+.short-action-btn--speed.is-custom-speed .short-speed-badge {
+    display: block;
+}
+
+/* ==============================================================================
+ * 6. НИЖНИЕ ВЫЕЗЖАЮЩИЕ ШТОРКИ: СКОРОСТЬ И ШЕРИНГ BOCHFLIX (9:16, без blur)
+ * ============================================================================== */
+
+.shorts-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 220;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 0;
+    background: rgba(0, 0, 0, 0.58);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+                visibility 0s linear 0.36s;
+}
+
+.shorts-modal-backdrop[hidden] {
+    display: none;
+}
+
+.shorts-modal-backdrop.is-open {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                visibility 0s linear 0s;
+}
+
+/* Нижняя шторка выбора скорости (без blur, ширина по контейнеру 9:16) */
+.speed-popover {
+    position: relative;
+    width: min(max(360px, var(--shorts-frame-w)), calc(100% - 24px));
+    padding: 18px 20px 24px;
+    border-radius: 15px 15px 0 0;
+    background: #141418;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-bottom: none;
+    box-shadow: 0 -18px 52px rgba(0, 0, 0, 0.76);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    transform: translate3d(0, 106%, 0);
+    will-change: transform;
+    transition: transform 0.32s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.shorts-modal-backdrop.is-open .speed-popover {
+    transform: translate3d(0, 0, 0);
+    transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.speed-modal-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.speed-modal-title {
+    font-size: 1rem;
+    font-weight: 900;
+    color: #ffffff;
+}
+
+.speed-modal-close {
+    width: 34px;
+    height: 34px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.1);
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.speed-modal-close svg {
+    width: 17px;
+    height: 17px;
+}
+
+.speed-modal-close:hover {
+    background: rgba(255, 255, 255, 0.22);
+    transform: scale(1.06);
+}
+
+.speed-popover-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.speed-step-btn {
+    width: 38px;
+    height: 36px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.speed-step-btn:hover {
+    background: rgba(255, 255, 255, 0.24);
+    transform: scale(1.06);
+}
+
+.speed-step-btn svg {
+    width: 15px;
+    height: 15px;
+}
+
+.btn-icon-invert {
+    width: 16px;
+    height: 16px;
+    display: block;
+    filter: invert(1);
+}
+
+.speed-readout {
+    background: transparent;
+    border: none;
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 1.34rem;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    padding: 4px 10px;
+    border-radius: 10px;
+}
+
+.speed-readout:hover {
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.speed-slider-wrap {
+    padding: 4px 2px;
+}
+
+.speed-slider-track {
+    position: relative;
+    width: 100%;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    touch-action: none;
+}
+
+.speed-slider-track::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 5px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.22);
+}
+
+.speed-slider-fill {
+    position: absolute;
+    left: 0;
+    height: 5px;
+    width: 42.86%;
+    border-radius: 999px;
+    background: #ffffff;
+    pointer-events: none;
+}
+
+.speed-slider-thumb {
+    position: absolute;
+    left: 42.86%;
+    transform: translateX(-50%);
+    width: 14px;
+    height: 14px;
+    border-radius: 5px;
+    background: #ffffff;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+    pointer-events: none;
+}
+
+.speed-presets {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+}
+
+.speed-preset-btn {
+    height: 34px;
+    border-radius: 11px;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 0.86rem;
+    font-weight: 900;
+    cursor: pointer;
+    transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.speed-preset-btn:hover {
+    background: rgba(255, 255, 255, 0.22);
+}
+
+.speed-preset-btn.is-active {
+    background: #ffffff;
+    color: #000000;
+    border-color: #ffffff;
+}
+
+/* Монохромная нижняя шторка шеринга BOCHFLIX (полноразмерный логотип, ширина 9:16) */
+.share__popover-card {
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    position: relative;
+    width: min(max(360px, var(--shorts-frame-w)), calc(100% - 24px));
+    padding: 16px 20px 22px;
+    border-radius: 15px 15px 0 0;
+    background-color: #ffffff;
+    border: 3px solid #ffffff;
+    border-bottom: none;
+    color: #000000;
+    box-shadow: 0 -18px 56px rgba(0, 0, 0, 0.7);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    overflow: hidden;
+    transform: translate3d(0, 106%, 0);
+    will-change: transform;
+    transition: transform 0.32s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.shorts-modal-backdrop.is-open .share__popover-card {
+    transform: translate3d(0, 0, 0);
+    transition: transform 0.38s var(--ease-out);
+}
+
+.share__popover-bg {
+    position: absolute;
+    inset: 0;
+    border-radius: 12px 12px 0 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 0;
+}
+
+.share__popover-dots {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.share__popover-head,
+.share__popover-url-wrap,
+.share__popover-grid,
+.share__popover-footer {
+    position: relative;
+    z-index: 1;
+}
+
+.share__popover-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 46px;
+}
+
+/* Полноразмерный логотип BOCHFLIX share с обрезкой пустых верхнего/нижнего полей PNG (1376x768) */
+.share__popover-brand {
+    width: 196px;
+    max-width: calc(100% - 54px);
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    overflow: hidden;
+    flex-shrink: 0;
+}
+
+.share__popover-logo {
+    width: 112%;
+    max-width: none;
+    margin-left: -6%;
+    height: auto;
+    flex-shrink: 0;
+    display: block;
+    pointer-events: none;
+    mix-blend-mode: multiply;
+}
+
+.share__popover-close {
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    border-radius: 13px;
+    border: 3px solid rgba(0, 0, 0, 0.1);
+    background-color: #ffffff;
+    color: #000000;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    cursor: pointer;
+    appearance: none;
+    transition:
+        background-color 0.22s ease,
+        border-color 0.22s ease,
+        transform 0.28s var(--ease-out),
+        box-shadow 0.28s var(--ease-out);
+}
+
+.share__popover-close svg {
+    width: 20px;
+    height: 20px;
+    display: block;
+    pointer-events: none;
+    opacity: 0.45;
+    transition: opacity 0.24s ease, transform 0.32s var(--ease-out);
+}
+
+.share__popover-url-wrap {
+    width: 100%;
+}
+
+.share__popover-url {
+    width: 100%;
+    height: 44px;
+    padding: 0 14px;
+    border-radius: 13px;
+    border: 3px solid rgba(0, 0, 0, 0.12);
+    background-color: rgba(244, 244, 246, 0.92);
+    color: #000000;
+    font-family: inherit;
+    font-size: 0.86rem;
+    font-weight: 900;
+    outline: none;
+}
+
+.share__popover-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.share__popover-item--icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 46px;
+    min-height: 46px;
+    padding: 0;
+    border-radius: 14px;
+    background-color: rgba(244, 244, 246, 0.92);
+    border: 3px solid rgba(0, 0, 0, 0.12);
+    color: #000000;
+    text-decoration: none;
+    cursor: pointer;
+    appearance: none;
+    transition:
+        background-color 0.22s ease,
+        color 0.22s ease,
+        border-color 0.22s ease,
+        transform 0.28s var(--ease-out),
+        box-shadow 0.28s var(--ease-out);
+}
+
+.share__popover-item--icon svg {
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+    display: block;
+    pointer-events: none;
+}
+
+.share__popover-footer {
+    width: 100%;
+    display: flex;
+}
+
+.share__popover-copy {
+    position: relative;
+    overflow: hidden;
+    width: 100%;
+    height: 44px;
+    padding: 0 20px;
+    border-radius: 14px;
+    background-color: #000000;
+    border: 3px solid #000000;
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: inherit;
+    font-size: 0.9rem;
+    font-weight: 900;
+    letter-spacing: 0.01em;
+    line-height: 1;
+    cursor: pointer;
+    appearance: none;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+    transition:
+        transform 0.28s var(--ease-out),
+        background-color 0.22s ease,
+        border-color 0.22s ease,
+        box-shadow 0.28s var(--ease-out);
+}
+
+.share__popover-copy::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        120deg,
+        transparent 25%,
+        rgba(255, 255, 255, 0.16) 50%,
+        transparent 75%
+    );
+    transform: translateX(-140%);
+    pointer-events: none;
+}
+
+@media (hover: hover) {
+    .share__popover-close:hover {
+        border-color: #000000;
+        background-color: #ffffff;
+        transform: scale(1.1);
+        box-shadow: 0 8px 18px rgba(0, 0, 0, 0.12);
+    }
+
+    .share__popover-close:hover svg {
+        opacity: 1;
+        transform: rotate(90deg);
+    }
+
+    .share__popover-item--icon:hover {
+        background-color: #000000;
+        border-color: #000000;
+        color: #ffffff;
+        transform: scale(1.1);
+        box-shadow: 0 8px 18px rgba(0, 0, 0, 0.22);
+    }
+
+    .share__popover-copy:hover {
+        transform: scale(1.02);
+        background-color: #000000;
+        border-color: #000000;
+        box-shadow: 0 10px 22px rgba(0, 0, 0, 0.25);
+    }
+
+    .share__popover-copy:hover::after {
+        transform: translateX(140%);
+        transition: transform 0.65s var(--ease-out);
+    }
+}
+
+.share__popover-item:active,
+.share__popover-close:active {
+    transform: scale(0.96);
+}
+
+/* ==============================================================================
+ * 7. КНОПКИ НАВИГАЦИИ СПРАВА, ИНДИКАТОР 2X ВНИЗУ, ТОСТ И ЗАГЛУШКА ПОВОРОТА
+ * ============================================================================== */
+
+.shorts-nav-arrows {
+    position: fixed;
+    right: 22px;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.shorts-nav-arrow {
+    width: 48px;
+    height: 48px;
+    border-radius: 15px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.1);
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.2s ease, background-color 0.2s ease, opacity 0.2s ease;
+}
+
+.shorts-nav-arrow svg {
+    width: 22px;
+    height: 22px;
+}
+
+.shorts-nav-arrow:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.22);
+    transform: scale(1.08);
+}
+
+.shorts-nav-arrow:active:not(:disabled) {
+    transform: scale(0.94);
+}
+
+.shorts-nav-arrow:disabled {
+    opacity: 0.28;
+    cursor: default;
+}
+
+/* Индикатор активной скорости 2x: внизу строго по центру экрана, белый текст, мягкое радиальное затемнение */
+.shorts-speed-2x-pill {
+    display: none;
+    position: fixed;
+    left: 50%;
+    bottom: 28px;
+    transform: translateX(-50%);
+    z-index: 130;
+    padding: 10px 26px;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 0.96rem;
+    font-weight: 900;
+    line-height: 1.2;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    white-space: nowrap;
+    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.95);
+    overflow: visible;
+}
+
+.shorts-speed-2x-pill::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 260%;
+    height: 360%;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: -1;
+    background: radial-gradient(
+        ellipse 50% 50% at 50% 50%,
+        rgba(0, 0, 0, 0.72) 0%,
+        rgba(0, 0, 0, 0.42) 28%,
+        rgba(0, 0, 0, 0.14) 54%,
+        rgba(0, 0, 0, 0) 78%
+    );
+}
+
+body.is-speed-2x .shorts-speed-2x-pill {
+    display: inline-flex;
+    animation: fadeInShortsPill 0.2s ease;
+}
+
+@keyframes fadeInShortsPill {
+    from { opacity: 0; transform: translateX(-50%) translateY(6px); }
+    to { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+
+/* Подсказка/тост: строго по центру экрана, без рамки и плашки, мягкое радиальное затемнение */
+.shorts-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 28px;
+    transform: translateX(-50%) translateY(10px);
+    z-index: 160;
+    padding: 10px 26px;
+    border-radius: 0;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 0.94rem;
+    font-weight: 900;
+    line-height: 1.2;
+    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.95);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.22s ease, transform 0.22s ease;
+    white-space: nowrap;
+    overflow: visible;
+}
+
+.shorts-toast::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 260%;
+    height: 360%;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: -1;
+    background: radial-gradient(
+        ellipse 50% 50% at 50% 50%,
+        rgba(0, 0, 0, 0.72) 0%,
+        rgba(0, 0, 0, 0.42) 28%,
+        rgba(0, 0, 0, 0.14) 54%,
+        rgba(0, 0, 0, 0) 78%
+    );
+}
+
+body.is-speed-2x .shorts-toast {
+    bottom: 66px;
+}
+
+.shorts-toast.is-visible {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+}
+
+/* CSS-заглушка при горизонтальной ориентации на смартфонах (десктоп/планшет не ограничиваются) */
+.shorts-rotate-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 300;
+    background: #000000;
+    color: #ffffff;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    text-align: center;
+}
+
+body.is-phone-device.is-landscape-blocked .shorts-rotate-overlay {
+    display: flex;
+}
+
+@media (orientation: landscape) and (max-height: 540px) and (pointer: coarse) {
+    body.is-phone-device .shorts-rotate-overlay {
+        display: flex;
+    }
+}
+
+.shorts-rotate-card {
+    max-width: 340px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+}
+
+.shorts-rotate-icon {
+    width: 52px;
+    height: 52px;
+    color: #ffffff;
+}
+
+.shorts-rotate-title {
+    font-size: 1.15rem;
+    font-weight: 900;
+}
+
+.shorts-rotate-desc {
+    font-size: 0.9rem;
+    font-weight: 900;
+    color: rgba(255, 255, 255, 0.72);
+    line-height: 1.35;
+}
+
+/* Состояния загрузки, пустой ленты и сетевой ошибки */
+.shorts-feed-state {
+    width: 100%;
+    height: 100%;
+    min-height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    text-align: center;
+    color: #ffffff;
+}
+
+.shorts-state-card {
+    max-width: 360px;
+    padding: 24px 22px;
+    border-radius: 15px;
+    background: #111115;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+}
+
+.shorts-state-spinner {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: 3px solid rgba(255, 255, 255, 0.2);
+    border-top-color: #ffffff;
+    animation: shortsSpin 0.8s linear infinite;
+}
+
+@keyframes shortsSpin {
+    to { transform: rotate(360deg); }
+}
+
+.shorts-state-title {
+    margin: 0;
+    font-size: 1.08rem;
+    font-weight: 900;
+    color: #ffffff;
+}
+
+.shorts-state-desc {
+    margin: 0;
+    font-size: 0.86rem;
+    font-weight: 900;
+    color: rgba(255, 255, 255, 0.68);
+    line-height: 1.38;
+}
+
+.shorts-state-btn {
+    margin-top: 4px;
+    height: 42px;
+    padding: 0 22px;
+    border-radius: 13px;
+    border: none;
+    background: #ffffff;
+    color: #000000;
+    font-family: inherit;
+    font-size: 0.9rem;
+    font-weight: 900;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+.shorts-state-btn:hover {
+    background: #e9e9ec;
+    transform: scale(1.03);
+}
+
+.shorts-state-btn:active {
+    transform: scale(0.96);
+}
+
+body.shorts-empty .shorts-mobile-timeline {
+    display: none !important;
+}

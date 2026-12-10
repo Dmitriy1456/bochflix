@@ -567,6 +567,21 @@ body.profile-modal-open {
     border: 1px solid rgba(255, 255, 255, 0.16);
 }
 
+.profile-card__btn--cabinet {
+    height: 44px;
+    font-size: 0.95rem;
+    text-decoration: none;
+    background-color: rgba(255, 255, 255, 0.11);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.24);
+}
+
+.profile-card__btn--cabinet.is-admin {
+    background: linear-gradient(135deg, rgba(251, 191, 36, 0.22) 0%, rgba(245, 158, 11, 0.12) 100%);
+    border-color: rgba(251, 191, 36, 0.5);
+    color: #fde68a;
+}
+
 .profile-card__btn-icon {
     width: 0;
     height: 1.15rem;

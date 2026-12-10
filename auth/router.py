@@ -18,8 +18,15 @@ from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 from fastapi.security import HTTPAuthorizationCredentials
 
+from .admin_db import blacklist_admin_jti
 from .config import AuthSettings, get_settings, validate_startup_settings
-from .cookies import REFRESH_COOKIE_NAME, clear_auth_cookies, set_auth_cookies
+from .cookies import (
+    ADMIN_ACCESS_COOKIE_NAME,
+    REFRESH_COOKIE_NAME,
+    clear_admin_auth_cookie,
+    clear_auth_cookies,
+    set_auth_cookies,
+)
 from .db import (
     blacklist_access_jti,
     bump_user_session_version,
@@ -27,6 +34,7 @@ from .db import (
     create_user,
     from_utc_iso,
     get_refresh_token,
+    get_user_auth_by_uid,
     get_user_by_login,
     get_user_by_uid,
     get_user_session_version,
@@ -51,6 +59,8 @@ from .dependencies import (
     verify_csrf_origin,
 )
 from .models import (
+    ChangePasswordRequest,
+    ChangePasswordResponse,
     LoginRequest,
     LoginResponse,
     LogoutResponse,
@@ -71,6 +81,7 @@ from .rate_limit import (
 from .security import (
     create_access_token,
     decode_access_token,
+    decode_admin_access_token,
     generate_refresh_token,
     hash_password,
     hash_refresh_token,
@@ -449,16 +460,28 @@ def logout(
     if raw_refresh and len(raw_refresh) <= _MAX_REFRESH_COOKIE_CHARS:
         revoke_refresh_token_by_hash(settings, hash_refresh_token(raw_refresh), now_iso)
 
+    access_role = None
     access_token = extract_access_token(request, credentials)
     if access_token and len(access_token) <= 4096:
         try:
             payload = decode_access_token(access_token, settings)
+            access_role = payload.get("role")
             exp_dt = datetime.fromtimestamp(int(payload["exp"]), tz=timezone.utc)
             blacklist_access_jti(settings, payload["jti"], to_utc_iso(exp_dt))
         except HTTPException:
             pass
 
     clear_auth_cookies(response, settings)
+    raw_admin = request.cookies.get(ADMIN_ACCESS_COOKIE_NAME)
+    if raw_admin and len(raw_admin) <= 4096 and settings.ADMIN_JWT_SECRET_KEY:
+        try:
+            admin_payload = decode_admin_access_token(raw_admin, settings)
+            admin_exp = datetime.fromtimestamp(int(admin_payload["exp"]), tz=timezone.utc)
+            blacklist_admin_jti(settings, admin_payload["jti"], to_utc_iso(admin_exp))
+        except HTTPException:
+            pass
+    if raw_admin is not None or access_role == "Admin":
+        clear_admin_auth_cookie(response, settings)
     return LogoutResponse(message="Logout successful")
 
 
@@ -490,8 +513,93 @@ def logout_all(
             pass
 
     clear_auth_cookies(response, settings)
+    user_row = get_user_by_uid(settings, uid)
+    if (user_row is not None and user_row["Role"] == "Admin") or (
+        ADMIN_ACCESS_COOKIE_NAME in request.cookies
+    ):
+        clear_admin_auth_cookie(response, settings)
     logger.info("user_logged_out_all ts=%s uid=%s", now_iso, uid)
     return LogoutResponse(message="All sessions logged out")
+
+
+@router.post(
+    "/change-password",
+    response_model=ChangePasswordResponse,
+    dependencies=[Depends(verify_csrf_origin)],
+    summary="Смена пароля с завершением остальных сессий",
+)
+async def change_password(
+    request: Request,
+    response: Response,
+    body: ChangePasswordRequest,
+    uid: str = Depends(get_current_uid),
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+):
+    """Проверяет текущий пароль, обновляет хэш, отзывает чужие сессии и перевыпускает cookie."""
+    settings = get_settings()
+    response.headers["Cache-Control"] = "no-store"
+
+    user = await asyncio.to_thread(get_user_auth_by_uid, settings, uid)
+    if user is None:
+        log_auth_error(request, "token_invalid", uid=uid)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={"code": "token_invalid", "message": "User no longer exists"},
+        )
+
+    ok = await run_password_op(verify_password, user["Password"], body.current_password, settings=settings)
+    if not ok:
+        log_auth_error(request, "invalid_credentials", uid=uid)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={"code": "invalid_current_password", "message": "Неверный текущий пароль."},
+        )
+
+    if body.new_password == body.current_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"code": "same_password", "message": "Новый пароль должен отличаться от текущего."},
+        )
+
+    new_hash = await run_password_op(hash_password, body.new_password, settings=settings)
+    now_dt = utc_now()
+    now_iso = to_utc_iso(now_dt)
+
+    await asyncio.to_thread(update_user_password_hash, settings, uid, new_hash)
+    await asyncio.to_thread(revoke_all_user_refresh_tokens, settings, uid, now_iso)
+    new_ver = await asyncio.to_thread(bump_user_session_version, settings, uid)
+
+    old_access = extract_access_token(request, credentials)
+    if old_access and len(old_access) <= 4096:
+        try:
+            old_payload = decode_access_token(old_access, settings)
+            exp_dt = datetime.fromtimestamp(int(old_payload["exp"]), tz=timezone.utc)
+            blacklist_access_jti(settings, old_payload["jti"], to_utc_iso(exp_dt))
+        except HTTPException:
+            pass
+
+    new_refresh = generate_refresh_token()
+    refresh_expires_iso = to_utc_iso(now_dt + timedelta(days=settings.REFRESH_EXPIRE_DAYS))
+    await asyncio.to_thread(
+        _persist_login_refresh_session,
+        settings,
+        hash_refresh_token(new_refresh),
+        uid,
+        str(uuid.uuid4()),
+        refresh_expires_iso,
+        now_iso,
+    )
+    new_access = create_access_token(uid, user["Role"], settings, session_version=new_ver)
+    set_auth_cookies(response, access_token=new_access, refresh_token=new_refresh, settings=settings)
+
+    if user["Role"] == "Admin" or ADMIN_ACCESS_COOKIE_NAME in request.cookies:
+        clear_admin_auth_cookie(response, settings)
+
+    logger.info("user_password_changed ts=%s uid=%s", now_iso, uid)
+    return ChangePasswordResponse(
+        message="Password updated",
+        expires_in=settings.ACCESS_EXPIRE_MINUTES * 60,
+    )
 
 
 @router.get(

@@ -13,8 +13,13 @@ from urllib.parse import urlsplit
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from .config import get_settings
-from .cookies import ACCESS_COOKIE_NAME
+from .admin_db import (
+    compute_admin_uid_hmac,
+    get_admin_credentials,
+    is_admin_jti_blacklisted,
+)
+from .config import AuthSettings, get_settings
+from .cookies import ACCESS_COOKIE_NAME, ADMIN_ACCESS_COOKIE_NAME
 from .db import (
     get_cached_user_session_version,
     get_user_by_uid,
@@ -22,7 +27,7 @@ from .db import (
     to_utc_iso,
     utc_now,
 )
-from .security import decode_access_token
+from .security import decode_access_token, decode_admin_access_token
 
 logger = logging.getLogger("cinema.auth.dependencies")
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -248,4 +253,118 @@ def require_admin(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={"code": "forbidden", "message": "Admin access required"},
         )
+    return uid
+
+
+def extract_admin_access_token(request: Request) -> Optional[str]:
+    """Извлекает admin_access_token из httpOnly cookie или заголовка X-Admin-Token."""
+    cookie_token = request.cookies.get(ADMIN_ACCESS_COOKIE_NAME)
+    if cookie_token:
+        return cookie_token
+    header_token = (request.headers.get("x-admin-token") or "").strip()
+    return header_token or None
+
+
+def validate_admin_elevation(
+    request: Request,
+    uid: str,
+    settings: AuthSettings,
+) -> dict:
+    """Проверяет 2-й уровень JWT (admin_access_token) и статус записи в data/admin.db."""
+    token = extract_admin_access_token(request)
+    if not token or len(token) > _MAX_ACCESS_TOKEN_CHARS:
+        log_auth_error(request, "admin_elevation_required", uid=uid)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={
+                "code": "admin_elevation_required",
+                "message": "Admin password verification required",
+            },
+        )
+
+    try:
+        payload = decode_admin_access_token(token, settings)
+    except HTTPException:
+        log_auth_error(request, "admin_elevation_required", uid=uid)
+        raise
+
+    if payload.get("sub") != uid:
+        log_auth_error(request, "admin_elevation_required", uid=uid)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={
+                "code": "admin_elevation_required",
+                "message": "Admin session belongs to another user",
+            },
+        )
+
+    jti = payload["jti"]
+    if is_admin_jti_blacklisted(settings, jti):
+        log_auth_error(request, "admin_elevation_required", uid=uid)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={
+                "code": "admin_elevation_required",
+                "message": "Admin session has been revoked",
+            },
+        )
+
+    u_ver = payload.get("u_ver", -1)
+    if not isinstance(u_ver, int) or isinstance(u_ver, bool):
+        u_ver = -1
+    if u_ver < get_cached_user_session_version(settings, uid):
+        log_auth_error(request, "admin_elevation_required", uid=uid)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={
+                "code": "admin_elevation_required",
+                "message": "Admin session invalidated by global logout",
+            },
+        )
+
+    uid_hmac = compute_admin_uid_hmac(uid, settings)
+    cred = get_admin_credentials(settings, uid_hmac)
+    if cred is None:
+        log_auth_error(request, "admin_not_configured", uid=uid)
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "admin_not_configured",
+                "message": "Admin credentials are not configured on server",
+            },
+        )
+
+    if cred["is_active"] != "activated" or cred["password_reset_required"] != 0:
+        log_auth_error(request, "admin_deactivated", uid=uid)
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "admin_deactivated",
+                "message": "Admin access is deactivated. Reactivate and change password via server CLI.",
+            },
+        )
+
+    a_ver = payload.get("a_ver", -1)
+    if not isinstance(a_ver, int) or isinstance(a_ver, bool):
+        a_ver = -1
+    if a_ver < int(cred["admin_session_version"]):
+        log_auth_error(request, "admin_elevation_required", uid=uid)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={
+                "code": "admin_elevation_required",
+                "message": "Admin credentials updated, please re-authenticate",
+            },
+        )
+
+    request.state.admin_token_exp = int(payload["exp"])
+    return payload
+
+
+def require_admin_elevated(
+    request: Request,
+    uid: str = Depends(require_admin),
+) -> str:
+    """Полная 2-уровневая проверка: актуальный access JWT + Role='Admin' + 1-часовой admin JWT."""
+    validate_admin_elevation(request, uid, get_settings())
     return uid

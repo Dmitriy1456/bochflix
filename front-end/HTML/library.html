@@ -9,12 +9,13 @@
     <link rel="preload" href="../FONTS/NAMU-Pro.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="../STYLES/reset.css">
     <link rel="stylesheet" href="../STYLES/font.css">
-    <link rel="stylesheet" href="../STYLES/library.css?v=6">
+    <link rel="stylesheet" href="../STYLES/library.css?v=7">
     <link rel="stylesheet" href="../STYLES/dot-wave-bg.css">
     <link rel="stylesheet" href="../STYLES/auth-modal.css?v=2">
     <link rel="stylesheet" href="../STYLES/profile-modal.css?v=2">
     <link rel="stylesheet" href="../STYLES/cookie-banner.css">
     <link rel="stylesheet" href="../STYLES/mobile-nav-transitions.css?v=2">
+    <link rel="stylesheet" href="../STYLES/header-search.css?v=9">
     <title>Избранное — BOCHFLIX</title>
     <meta name="description" content="Подборка избранных фильмов и сериалов на BOCHFLIX.">
     <meta property="og:type" content="website">
@@ -68,12 +69,12 @@
                     <img src="../IMAGES/icons/catalog.svg" alt="" class="aside__home-item-img--hover" loading="lazy">
                     <div class="aside__item-text">Каталог</div>
                 </div>
-                <div class="aside__home-item aside-item">
+                <div class="aside__home-item aside-item" data-lib-nav="shorts">
                     <img src="../IMAGES/icons/shorts_line.svg" alt="" class="aside__home-item-img" loading="lazy">
                     <img src="../IMAGES/icons/shorts.svg" alt="" class="aside__home-item-img--hover" loading="lazy">
                     <div class="aside__item-text">Кино-shorts</div>
                 </div>
-                <div class="aside__home-item aside-item" data-lib-tab="favorites">
+                <div class="aside__home-item aside-item is-active" data-lib-tab="favorites">
                     <img src="../IMAGES/icons/favorites_line.svg" alt="" class="aside__home-item-img" loading="lazy">
                     <img src="../IMAGES/icons/favorites.svg" alt="" class="aside__home-item-img--hover" loading="lazy">
                     <div class="aside__item-text">Избранное</div>
@@ -108,7 +109,7 @@
                 <img src="../IMAGES/icons/catalog_line.svg" alt="Каталог" class="aside__icon--mobile">
                 <div class="aside__title--mobile">Каталог</div>
             </div>
-            <div class="aside__shorts--mobile aside-item--mobile">
+            <div class="aside__shorts--mobile aside-item--mobile" data-lib-nav="shorts">
                 <img src="../IMAGES/icons/shorts_line.svg" alt="Shorts" class="aside__icon--mobile">
                 <div class="aside__title--mobile">Shorts</div>
             </div>
@@ -132,7 +133,7 @@
                     <div class="header__center-item" data-lib-nav="home">Главная</div>
                     <div class="header__center-item" data-lib-nav="catalog">Каталог</div>
                     <div class="header__center-item is-active" data-lib-tab="favorites">Избранное</div>
-                    <div class="header__center-item">Кино-shorts</div>
+                    <div class="header__center-item" data-lib-nav="shorts">Кино-shorts</div>
                     <img src="../IMAGES/icons/lupa_w.svg" alt="Поиск" class="header__center-item-img">
                 </div>
                 <div class="header__right">
@@ -182,6 +183,25 @@
                             <span class="library-readonly-badge" id="public-readonly-badge" hidden>Только просмотр</span>
                         </div>
                         <div class="library-share-slot" id="favorites-share-slot"></div>
+                        <div class="library-shorts-panel" id="favorites-shorts-block" hidden>
+                            <div class="library-shorts-panel__header">
+                                <div class="library-shorts-panel__title-group">
+                                    <img src="../IMAGES/icons/shorts.svg" alt="" class="library-shorts-panel__icon" aria-hidden="true">
+                                    <span class="library-shorts-panel__title">Shorts</span>
+                                    <span class="library-shorts-panel__count" id="favorites-shorts-count" hidden>0</span>
+                                </div>
+                                <div class="library-shorts-panel__controls">
+                                    <button type="button" class="library-shorts-nav-btn" id="btn-fav-shorts-prev" aria-label="Пролистать Shorts влево" disabled>
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                                    </button>
+                                    <button type="button" class="library-shorts-nav-btn" id="btn-fav-shorts-next" aria-label="Пролистать Shorts вправо" disabled>
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="library-shorts-slider" id="slider-favorites-shorts" role="region" aria-label="Сохранённые Shorts"></div>
+                            <div class="library-shorts-panel__state" id="state-favorites-shorts"></div>
+                        </div>
                         <div class="main__standart-card--track library-cards-container" id="grid-favorites"></div>
                         <div class="library-section__footer" id="footer-favorites"></div>
                     </section>
@@ -203,11 +223,46 @@
                             </div>
                             <button type="button" class="library-action-btn library-action-btn--danger" id="btn-clear-history" hidden>Очистить</button>
                         </div>
+                        <div class="library-shorts-panel" id="history-shorts-block" hidden>
+                            <div class="library-shorts-panel__header">
+                                <div class="library-shorts-panel__title-group">
+                                    <img src="../IMAGES/icons/shorts.svg" alt="" class="library-shorts-panel__icon" aria-hidden="true">
+                                    <span class="library-shorts-panel__title">Shorts</span>
+                                    <span class="library-shorts-panel__count" id="history-shorts-count" hidden>0</span>
+                                </div>
+                                <div class="library-shorts-panel__controls">
+                                    <button type="button" class="library-shorts-nav-btn" id="btn-hist-shorts-prev" aria-label="Пролистать историю Shorts влево" disabled>
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                                    </button>
+                                    <button type="button" class="library-shorts-nav-btn" id="btn-hist-shorts-next" aria-label="Пролистать историю Shorts вправо" disabled>
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                                    </button>
+                                    <button type="button" class="library-action-btn library-action-btn--danger library-shorts-clear-btn" id="btn-clear-shorts-history" hidden>Очистить Shorts</button>
+                                </div>
+                            </div>
+                            <div class="library-shorts-slider" id="slider-history-shorts" role="region" aria-label="История просмотренных Shorts"></div>
+                            <div class="library-shorts-panel__state" id="state-history-shorts"></div>
+                        </div>
                         <div class="main__standart-card--track library-cards-container" id="grid-history"></div>
                         <div class="library-section__footer" id="footer-history"></div>
                     </section>
                 </div>
             </main>
+        </div>
+    </div>
+    <div class="header-search" role="search" aria-hidden="true">
+        <div class="header-search__stage">
+            <button type="button" class="header-search__back" aria-label="Закрыть поиск">
+                <img src="../IMAGES/icons/arrow.svg" alt="" class="header-search__back-icon">
+            </button>
+            <div class="header-search__field">
+                <input type="search" class="header-search__input" placeholder="Поиск фильмов и сериалов..."
+                    autocomplete="off" spellcheck="false" enterkeyhint="search"
+                    aria-label="Поиск фильмов и сериалов">
+                <button type="button" class="header-search__clear" aria-label="Очистить запрос">&times;</button>
+                <img src="../IMAGES/icons/lupa_w.svg" alt="" class="header-search__icon" aria-hidden="true">
+            </div>
+            <div class="header-search__dropdown" role="listbox" aria-label="Результаты поиска" hidden></div>
         </div>
     </div>
 
@@ -218,7 +273,8 @@
     <script defer src="../JS/profile-modal.js?v=2"></script>
     <script defer src="../JS/cookie-banner.js"></script>
     <script defer src="../JS/dot-wave-bg.js"></script>
-    <script defer src="../JS/library.js?v=10"></script>
+    <script defer src="../JS/header-search.js?v=8"></script>
+    <script defer src="../JS/library.js?v=11"></script>
 </body>
 
 </html>

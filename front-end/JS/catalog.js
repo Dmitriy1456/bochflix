@@ -142,12 +142,34 @@
         const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
         try {
             return await fetch(url, {
+                credentials: 'include',
                 headers: { 'Accept': 'application/json' },
                 signal: controller ? controller.signal : undefined,
             });
         } finally {
             if (timer !== null) clearTimeout(timer);
         }
+    }
+
+    function isCatalogUserAuthenticated() {
+        return Boolean(
+            window.BochflixAuth
+            && typeof window.BochflixAuth.isAuthenticated === 'function'
+            && window.BochflixAuth.isAuthenticated()
+        );
+    }
+
+    function waitForCatalogAuth(timeoutMs = 2000) {
+        if (!window.BochflixAuth || typeof window.BochflixAuth.init !== 'function') {
+            return Promise.resolve();
+        }
+        let timer = null;
+        return Promise.race([
+            Promise.resolve(window.BochflixAuth.init()).catch(() => {}),
+            new Promise((resolve) => { timer = setTimeout(resolve, timeoutMs); }),
+        ]).finally(() => {
+            if (timer !== null) clearTimeout(timer);
+        });
     }
 
     async function fetchCategories() {
@@ -216,6 +238,36 @@
             || category.slug === 'popular'
             || isPopularGenre(category.slug || category.title || category.name)
         );
+        if (
+            isPopular
+            && isCatalogUserAuthenticated()
+            && window.BochflixRecTracker
+            && typeof window.BochflixRecTracker.fetchForYou === 'function'
+        ) {
+            try {
+                const rec = await window.BochflixRecTracker.fetchForYou({ limit: 50 });
+                const ids = Array.isArray(rec && rec.ids) ? rec.ids.map(Number).filter(Boolean) : [];
+                if (ids.length > 0) {
+                    const res = await fetchWithTimeout(`${baseUrl}/api/movies?limit=50&offset=0`);
+                    if (res.ok) {
+                        const pool = await res.json();
+                        if (Array.isArray(pool) && pool.length > 0) {
+                            const byId = new Map(pool.map((m) => [Number(m.id), m]));
+                            const ordered = ids.map((id) => byId.get(id)).filter(Boolean);
+                            if (ordered.length > 0) {
+                                const dynamicTitle = rec.section_title || 'Для вас';
+                                document.title = `${dynamicTitle} — BOCHFLIX`;
+                                updateHeader(dynamicTitle, resolveCategoryIcon(category.icon_url || category.icon_path));
+                                return ordered;
+                            }
+                        }
+                    }
+                }
+            } catch (recErr) {
+                console.warn('[Catalog] Fallback «Для вас» (POST /for-you):', recErr.message);
+            }
+        }
+
         const filterQuery = isPopular
             ? 'is_popular=true'
             : (category.slug
@@ -629,6 +681,20 @@
                 }
             });
         });
+
+        // Мобильное меню: кнопка «Shorts»
+        const shortsNavButtons = document.querySelectorAll('.aside__shorts--mobile');
+        shortsNavButtons.forEach(btn => {
+            btn.style.cursor = 'pointer';
+            btn.addEventListener('click', (e) => {
+                e.preventDefault();
+                if (window.BochflixNav && typeof window.BochflixNav.go === 'function') {
+                    window.BochflixNav.go('shorts.html');
+                } else {
+                    window.location.href = 'shorts.html';
+                }
+            });
+        });
     }
 
     // ==========================================================================
@@ -693,11 +759,21 @@
     // 10. ИНИЦИАЛИЗАЦИЯ
     // ==========================================================================
 
-    function init() {
+    async function init() {
         setupNavigation();
         setupCardSpotlight();
         setupHeaderScroll();
+        await waitForCatalogAuth(2000);
+        let lastAuth = isCatalogUserAuthenticated();
         checkRoute();
+        document.addEventListener('bochflix:auth-change', (ev) => {
+            const nowAuth = Boolean(ev && ev.detail && ev.detail.authenticated);
+            if (nowAuth === lastAuth) return;
+            lastAuth = nowAuth;
+            if (state.currentMode === 'genre' && state.currentGenre && isPopularGenre(state.currentGenre.slug || state.currentGenre.id)) {
+                renderGenreMode('popular', false);
+            }
+        });
     }
 
     if (document.readyState === 'loading') {

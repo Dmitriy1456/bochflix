@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from typing import Optional
 import unicodedata
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -99,3 +100,64 @@ class ErrorDetail(BaseModel):
 
     code: str
     message: str
+
+
+class AdminElevateRequest(BaseModel):
+    """Запрос повышения прав до админ-сессии по отдельному админ-паролю."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    admin_password: str = Field(..., min_length=1, max_length=128, description="Админ-пароль")
+
+    @field_validator("admin_password")
+    @classmethod
+    def validate_admin_password(cls, value: str) -> str:
+        if "\x00" in value:
+            raise ValueError("Password contains invalid null byte")
+        return value
+
+
+class AdminStatusResponse(BaseModel):
+    """Текущее состояние 2-го уровня админ-авторизации."""
+
+    eligible: bool
+    elevated: bool
+    expires_in: int = Field(default=0, ge=0)
+    is_active: Optional[str] = None
+    configured: bool = False
+
+
+class AdminElevateResponse(BaseModel):
+    """Ответ успешного входа в 1-часовую админ-сессию."""
+
+    elevated: bool
+    expires_in: int = Field(ge=0)
+
+
+class AdminLogoutResponse(BaseModel):
+    """Ответ завершения админ-сессии без выхода из обычного аккаунта."""
+
+    message: str = "Admin session closed"
+
+
+class ChangePasswordRequest(BaseModel):
+    """Запрос смены пароля текущего авторизованного пользователя."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    current_password: str = Field(..., min_length=1, max_length=128, description="Текущий пароль")
+    new_password: str = Field(..., min_length=8, max_length=128, description="Новый пароль")
+
+    @field_validator("current_password", "new_password")
+    @classmethod
+    def reject_null_byte(cls, value: str) -> str:
+        if "\x00" in value:
+            raise ValueError("Password contains invalid null byte")
+        return value
+
+
+class ChangePasswordResponse(BaseModel):
+    """Ответ успешной смены пароля с обновлением текущей сессии."""
+
+    message: str = "Password updated"
+    expires_in: int = Field(ge=0)

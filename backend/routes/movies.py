@@ -32,6 +32,8 @@ try:
         MovieBannerItem,
         MovieDetail,
         MovieCreate,
+        MovieSearchItem,
+        MovieSearchResponse,
         EpisodeRead,
         EpisodeCreate,
         CategoryRead,
@@ -42,6 +44,7 @@ try:
     )
     from ..utils.pnr import generate_pnr, is_valid_pnr
     from ..utils.category_parser import parse_category_ids, is_popular_category, format_category_ids
+    from ..utils.search_engine import search_movies_cascade
 except ImportError:
     from backend.database import get_db
     from backend.models import Movie, Category, Episode, resolve_icon_url
@@ -50,6 +53,8 @@ except ImportError:
         MovieBannerItem,
         MovieDetail,
         MovieCreate,
+        MovieSearchItem,
+        MovieSearchResponse,
         EpisodeRead,
         EpisodeCreate,
         CategoryRead,
@@ -60,9 +65,42 @@ except ImportError:
     )
     from backend.utils.pnr import generate_pnr, is_valid_pnr
     from backend.utils.category_parser import parse_category_ids, is_popular_category, format_category_ids
+    from backend.utils.search_engine import search_movies_cascade
 
 logger = logging.getLogger("bochflix.api")
 router = APIRouter(tags=["Movies, Banners & Categories"])
+
+
+def _rank_movies_for_guest_profile(db: Session, movies: List[Movie], mode: str) -> List[Movie]:
+    """
+    Применяет единый общий гостевой профиль рекомендаций (`cold_start`: популярность +
+    анонимные хиты гостей + рейтинг IMDb + год выпуска OMDb + новизна) для GET-витрин
+    Hero Banner и «Новое и популярное».
+    При несовпадении БД (например, в unit-тестах на :memory:) или любой ошибке возвращает
+    исходный порядок `id DESC` без проброса исключений.
+    """
+    if len(movies) <= 1:
+        return movies
+    try:
+        from recommendations.service import get_service
+
+        bind = db.get_bind()
+        raw_db = getattr(getattr(bind, "url", None), "database", None) if bind is not None else None
+        if not raw_db or raw_db == ":memory:":
+            return movies
+        svc = get_service()
+        if svc._catalog_db_path is not None and Path(str(raw_db)).resolve() != svc._catalog_db_path:
+            return movies
+        ordered_ids = svc.rank_candidates(None, [m.id for m in movies], mode=mode)
+        by_id = {m.id: m for m in movies}
+        ranked = [by_id[mid] for mid in ordered_ids if mid in by_id]
+        if len(ranked) == len(movies):
+            return ranked
+        seen = {m.id for m in ranked}
+        return ranked + [m for m in movies if m.id not in seen]
+    except Exception:
+        logger.debug("Fallback на сортировку id DESC для mode=%s", mode, exc_info=True)
+        return movies
 
 
 def _generate_unique_pnr(db: Session, max_attempts: int = 50) -> str:
@@ -434,6 +472,12 @@ def get_movies(
 
     # Когда фильтрация выражается напрямую в SQL, выполняем ORDER BY / OFFSET / LIMIT в БД до создания схем
     if target_category_id is None and (category_tag is not None or popular_flag is not None):
+        if popular_flag is True and category_tag is None:
+            # Для витрины «Новое и популярное» применяем единый гостевой профиль рекомендаций
+            pool_movies = query.order_by(Movie.id.desc()).all()
+            ranked_movies = _rank_movies_for_guest_profile(db, pool_movies, mode="new_popular")
+            selected_movies = ranked_movies[offset: offset + limit]
+            return [MovieCatalogItem(**m.to_dict(cats_lookup)) for m in selected_movies]
         selected_movies = (
             query.order_by(Movie.id.desc())
             .offset(offset)
@@ -491,14 +535,60 @@ def get_banners(
         db.query(Movie)
         .filter(Movie.is_hero_banner == True)
         .order_by(Movie.id.desc())
-        .limit(limit)
         .all()
     )
-    return [MovieBannerItem(**b.to_dict(cats_lookup)) for b in banners]
+    ranked_banners = _rank_movies_for_guest_profile(db, banners, mode="hero_banner")[:limit]
+    return [MovieBannerItem(**b.to_dict(cats_lookup)) for b in ranked_banners]
 
 
 # ==============================================================================
-# 4. ДЕТАЛКА, СОЗДАНИЕ И УДАЛЕНИЕ ФИЛЬМА
+# 4. ПОИСК ФИЛЬМОВ И СЕРИАЛОВ (ДО /movies/{identifier}!)
+# ==============================================================================
+
+@router.get(
+    "/movies/search",
+    response_model=MovieSearchResponse,
+    summary="Быстрый каскадный поиск фильмов и сериалов по названию",
+)
+def search_movies(
+    q: str = Query(..., min_length=1, max_length=100, description="Поисковый запрос (название или PNR)"),
+    limit: int = Query(10, ge=1, le=20, description="Максимальное число результатов"),
+    is_series: Optional[bool] = Query(
+        None,
+        description="Опциональный фильтр: true — только сериалы, false — только фильмы",
+    ),
+    db: Session = Depends(get_db),
+):
+    """
+    Ищет фильмы и сериалы через 4-ступенчатый каскад:
+    1. Прямой поиск по русскому и оригинальному английскому названию (и точному PNR).
+    2. Автоисправление ошибочной раскладки QWERTY <-> ЙЦУКЕН.
+    3. Фонетическая транслитерация русского названия, набранного латиницей.
+    4. Нечёткий поиск при опечатках (Damerau-Levenshtein).
+    """
+    result = search_movies_cascade(db, q, limit=limit, is_series=is_series)
+    return MovieSearchResponse(
+        query=result.query,
+        corrected_query=result.corrected_query,
+        match_type=result.match_type,
+        total=len(result.items),
+        items=[
+            MovieSearchItem(
+                id=row.id,
+                pnr=row.pnr,
+                title=row.title,
+                original_title=row.original_title,
+                is_series=row.is_series,
+                year=row.year,
+                poster_url=row.poster_url,
+            )
+            for row in result.items
+        ],
+    )
+
+
+# ==============================================================================
+# 5. ДЕТАЛКА, СОЗДАНИЕ И УДАЛЕНИЕ ФИЛЬМА
 # ==============================================================================
 
 @router.get(
@@ -607,6 +697,7 @@ def create_movie(payload: MovieCreate, db: Session = Depends(get_db)):
     movie = Movie(
         pnr=pnr,
         title=payload.title.strip(),
+        original_title=payload.original_title.strip() if payload.original_title and payload.original_title.strip() else None,
         description=payload.description.strip(),
         plot=payload.plot.strip() if payload.plot else None,
         duration=str(payload.duration).strip(),

@@ -1,0 +1,351 @@
+/* ==============================================================================
+ * BOCHFLIX — КИНО-SHORTS: АДАПТАЦИЯ ПОД МОБИЛЬНЫЕ И ПЛАНШЕТЫ
+ * ============================================================================== */
+
+/* Планшеты (768px .. 1279px): боковое меню постоянных размеров (300px), при перекрытии видео сворачивается автоматически.
+   Стрелки навигации справа скрываются, а колонка действий (лайк, избранное, поделиться, скорость) прижимается к правому краю экрана */
+@media (min-width: 768px) and (max-width: 1279px) {
+    :root {
+        --shorts-frame-h: min(calc(100dvh - 28px), 920px);
+        --shorts-frame-w: min(calc(var(--shorts-frame-h) * 9 / 16), calc(100vw - 190px));
+    }
+
+    .short-slide {
+        padding: 14px 0;
+    }
+
+    .shorts-header-right {
+        top: 14px;
+        right: 14px;
+    }
+
+    .shorts-nav-arrows {
+        display: none !important;
+    }
+
+    .short-actions {
+        left: auto;
+        right: calc(18px - (100vw - var(--shorts-frame-w)) / 2);
+        bottom: 14px;
+    }
+}
+
+/* На узких планшетах/окнах подсказка звука прижимается справа под иконкой звука, чтобы не обрезаться по краю экрана */
+@media (min-width: 768px) and (max-width: 960px) {
+    .short-sound-hint {
+        left: auto;
+        right: 14px;
+        top: 66px;
+        transform: translateY(-6px) scale(0.95);
+    }
+
+    .short-sound-hint::before {
+        left: auto;
+        right: 17px;
+        top: -5px;
+        transform: rotate(45deg);
+    }
+
+    body.is-auto-muted .short-slide.is-active .short-sound-hint {
+        transform: translateY(0) scale(1);
+    }
+}
+
+/* Мобильные устройства (<= 767px): логотип зафиксирован, seekbar ровно по верхней границе меню, все подписи */
+@media (max-width: 767px) {
+    :root {
+        --shorts-mobile-nav-h: calc(60px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .wrapper {
+        flex-direction: column;
+    }
+
+    .aside,
+    .shorts-aside-opener,
+    .shorts-header-right,
+    .shorts-nav-arrows {
+        display: none !important;
+    }
+
+    /* Стандартное мобильное меню снизу */
+    .aside--mobile {
+        display: flex;
+    }
+
+    /* Жёстко ограничиваем область плеера ровно до верхней границы нижнего меню */
+    .shorts-main-wrapper {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: var(--shorts-mobile-nav-h);
+        flex: none;
+        width: 100%;
+        height: auto;
+    }
+
+    .shorts-stage {
+        width: 100%;
+        height: 100%;
+    }
+
+    .short-slide {
+        padding: 0;
+    }
+
+    .short-unit {
+        width: min(100vw, calc((100dvh - var(--shorts-mobile-nav-h)) * 9 / 16));
+        height: 100%;
+        max-height: none;
+        margin: 0 auto;
+        display: block;
+    }
+
+    /* Контейнер 9:16 строго по центру доступного экрана (видео не 9:16 с чёрными рамками) */
+    .short-video-frame {
+        width: 100%;
+        height: 100%;
+        max-width: none;
+        margin: 0;
+        border-radius: 0;
+        box-shadow: none;
+    }
+
+    /* Единый фиксированный логотип BOCHFLIX в левом верхнем углу контейнера шортса */
+    .shorts-mobile-brand {
+        display: inline-flex;
+        align-items: center;
+        position: fixed;
+        top: calc(12px + env(safe-area-inset-top, 0px));
+        left: max(14px, calc((100vw - (100dvh - var(--shorts-mobile-nav-h)) * 9 / 16) / 2 + 14px));
+        z-index: 60;
+        line-height: 0;
+    }
+
+    .shorts-mobile-brand-logo {
+        width: 132px;
+        height: auto;
+        display: block;
+        filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.85));
+    }
+
+    .short-top-bar {
+        top: calc(12px + env(safe-area-inset-top, 0px));
+        left: 14px;
+        right: 12px;
+    }
+
+    /* На мобильных подсказка-облачко прижата к правому краю под кнопкой звука со стрелочкой вверх */
+    .short-sound-hint {
+        left: auto;
+        right: 12px;
+        top: calc(12px + env(safe-area-inset-top, 0px) + 52px);
+        padding: 7px 12px;
+        font-size: 0.76rem;
+        transform: translateY(-6px) scale(0.96);
+    }
+
+    .short-sound-hint::before {
+        left: auto;
+        right: 17px;
+        top: -5px;
+        transform: rotate(45deg);
+    }
+
+    body.is-auto-muted .short-slide.is-active .short-sound-hint {
+        transform: translateY(0) scale(1);
+    }
+
+    .volume-drawer {
+        width: 44px;
+        padding: 8px 0;
+    }
+
+    .volume-slider-track {
+        height: 130px;
+    }
+
+    .btn-icon {
+        width: 1.88rem;
+        height: 1.88rem;
+    }
+
+    /* Правая вертикальная колонка кнопок поверх видео: чистые иконки без подложки, размер под стать нижнему меню */
+    .short-actions {
+        position: absolute;
+        left: auto;
+        right: 12px;
+        bottom: 20px;
+        margin-left: 0;
+        padding-bottom: 0;
+        gap: 13px;
+        z-index: 24;
+    }
+
+    .short-action-item {
+        gap: 4px;
+    }
+
+    .short-action-btn {
+        width: 44px;
+        height: 44px;
+        border-radius: 14px;
+        background: transparent;
+        border: none;
+        box-shadow: none;
+    }
+
+    .short-action-btn:hover,
+    .short-action-btn.is-active {
+        background: transparent;
+        border: none;
+    }
+
+    .short-action-icon {
+        width: 1.65rem;
+        height: 1.65rem;
+        filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.94));
+    }
+
+    /* На мобильной версии подписи в одном масштабе с нижним меню (.aside__title--mobile = 0.74rem) */
+    .short-action-label {
+        display: block;
+        font-size: 0.74rem;
+        font-weight: 900;
+        text-shadow: 0 1px 6px rgba(0, 0, 0, 0.98), 0 2px 14px rgba(0, 0, 0, 0.9);
+    }
+
+    /* Блок названия фильма (~20% компактнее, ширина <= 50% экрана) и описание ближе к линии проигрывания */
+    .short-meta {
+        left: 14px;
+        right: 14px;
+        bottom: 16px;
+        gap: 5px;
+    }
+
+    .short-movie-pill {
+        max-width: min(50vw, calc(50% + 14px));
+        padding: 4px 10px 4px 4px;
+        gap: 8px;
+        border-radius: 11px;
+    }
+
+    .short-movie-thumb {
+        width: 32px;
+        height: 40px;
+        border-radius: 7px;
+    }
+
+    .short-movie-pill-title {
+        font-size: 0.83rem;
+    }
+
+    .short-movie-pill-cta {
+        font-size: 0.69rem;
+        gap: 4px;
+    }
+
+    .short-movie-pill-cta-icon {
+        width: 9.5px;
+        height: 9.5px;
+    }
+
+    .short-description {
+        max-width: calc(100% - 84px);
+        font-size: 0.74rem;
+        line-height: 1.25;
+        font-weight: 900;
+    }
+
+    /* Внутрислайдовый таймлайн скрыт на мобильном — поверх всего рендерится фиксированный #shorts-mobile-timeline */
+    .short-video-frame .short-timeline-wrap {
+        display: none;
+    }
+
+    /* Фиксированная строчка проигрывания поверх .aside--mobile (z-index: 120 > 103), без обрезания ползунка */
+    .shorts-mobile-timeline {
+        display: block;
+        position: fixed;
+        left: 50%;
+        right: auto;
+        transform: translateX(-50%);
+        bottom: calc(var(--shorts-mobile-nav-h) - 6px);
+        width: min(100vw, calc((100dvh - var(--shorts-mobile-nav-h)) * 9 / 16));
+        padding: 18px 10px 6px;
+        z-index: 120;
+        overflow: visible;
+    }
+
+    .shorts-mobile-timeline .short-timeline-tooltip {
+        bottom: calc(100% + 12px);
+    }
+
+    /* Индикатор быстрой перемотки внизу над мобильным меню и таймлайном */
+    .shorts-speed-2x-pill {
+        left: 50%;
+        bottom: calc(var(--shorts-mobile-nav-h) + 16px);
+        top: auto;
+        font-size: 0.92rem;
+    }
+
+    /* Нижние выезжающие шторки (шеринг и скорость) строго по ширине 9:16 и поверх нижнего меню */
+    .share__popover-card {
+        width: min(100vw, calc((100dvh - var(--shorts-mobile-nav-h)) * 9 / 16));
+        padding: 16px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+        border-radius: 15px 15px 0 0;
+        border-bottom: none;
+    }
+
+    .share__popover-brand {
+        width: 186px;
+        max-width: calc(100% - 54px);
+        height: 46px;
+    }
+
+    .share__popover-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .speed-popover {
+        width: min(100vw, calc((100dvh - var(--shorts-mobile-nav-h)) * 9 / 16));
+        padding: 16px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+        border-radius: 15px 15px 0 0;
+        border-bottom: none;
+    }
+
+    .shorts-toast {
+        left: 50%;
+        bottom: calc(var(--shorts-mobile-nav-h) + 18px);
+        font-size: 0.9rem;
+    }
+
+    body.is-speed-2x .shorts-toast {
+        bottom: calc(var(--shorts-mobile-nav-h) + 56px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .shorts-feed {
+        scroll-behavior: auto;
+    }
+
+    .short-heart-burst,
+    .short-play-flash,
+    .short-action-btn.is-popping .short-action-icon {
+        animation: none !important;
+    }
+
+    .aside,
+    .shorts-aside-opener,
+    .short-meta,
+    .short-actions,
+    .short-action-btn,
+    .volume-drawer,
+    .speed-popover,
+    .shorts-modal-backdrop,
+    .share__popover-card {
+        transition: none !important;
+    }
+}

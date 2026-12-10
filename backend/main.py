@@ -33,9 +33,14 @@ except ImportError:
     from backend.database import init_db
     from backend.routes.movies import router as movies_router
     from backend.utils.rating_sync import run_rating_sync_job
+from auth.admin_db import init_admin_db
+from auth.admin_router import router as admin_auth_module_router
 from auth.config import get_settings as get_auth_settings
 from auth.dependencies import get_current_uid
 from auth.router import router as auth_module_router
+from backend.routes.admin import router as admin_api_router
+from recommendations import setup_recommendations
+from user_data.android_instrument import VideoFileNotFoundError, resolve_android_video_path
 from user_data.router import router as user_data_router
 
 
@@ -52,9 +57,16 @@ class MaxBodySizeMiddleware:
     @staticmethod
     def _limit_for_path(path: str) -> int:
         auth_cfg = get_auth_settings()
-        if path.startswith("/auth/") or path.startswith("/api/auth/") or path.startswith("/api/v1/auth/"):
+        if (
+            path.startswith("/auth/")
+            or path.startswith("/api/auth/")
+            or path.startswith("/api/v1/auth/")
+            or path.startswith("/admin/auth/")
+        ):
             return auth_cfg.AUTH_MAX_BODY_BYTES
-        if path.startswith("/api/"):
+        if path.startswith("/admin/api/uploads/"):
+            return 16 * 1024 * 1024
+        if path.startswith("/api/") or path.startswith("/admin/api/"):
             return auth_cfg.API_MAX_BODY_BYTES
         return auth_cfg.AUTH_MAX_BODY_BYTES
 
@@ -68,7 +80,8 @@ class MaxBodySizeMiddleware:
             await self.app(scope, receive, send)
             return
 
-        max_bytes = self._limit_for_path(scope.get("path", "/"))
+        path = scope.get("path", "/")
+        max_bytes = self._limit_for_path(path)
         headers = {k.lower(): v for k, v in scope.get("headers", [])}
         cl_raw = headers.get(b"content-length")
         if cl_raw is not None:
@@ -78,6 +91,11 @@ class MaxBodySizeMiddleware:
                     return
             except (ValueError, UnicodeDecodeError):
                 pass
+
+        # Стримим чанки загрузки напрямую без буферизации всего тела в RAM middleware
+        if method == "PUT" and path.startswith("/admin/api/uploads/") and "/chunk/" in path:
+            await self.app(scope, receive, send)
+            return
 
         # Буферизуем поток тела до max_bytes + 1 байт до передачи в FastAPI,
         # чтобы chunked-потоки без Content-Length тоже отсекались с 413, а не 400.
@@ -165,6 +183,7 @@ async def _rating_sync_worker() -> None:
 async def lifespan(app: FastAPI):
     """Жизненный цикл приложения: инициализация БД и фоновая синхронизация рейтингов."""
     init_db()
+    init_admin_db(get_auth_settings())
     sync_task: asyncio.Task | None = None
     if settings.RATING_SYNC_ENABLED:
         sync_task = asyncio.create_task(_rating_sync_worker())
@@ -235,6 +254,9 @@ app.include_router(movies_router, prefix="/api")
 app.include_router(movies_router, prefix="/api/v1")
 app.include_router(user_data_router, prefix="/api")
 app.include_router(auth_module_router, prefix="/auth")
+app.include_router(admin_auth_module_router, prefix="/admin/auth")
+app.include_router(admin_api_router, prefix="/admin/api")
+setup_recommendations(app)
 
 
 # Прямой доступ к полным фильмам через /media/video/ закрыт
@@ -248,18 +270,15 @@ def block_direct_media_video(file_path: str):
 if settings.MEDIA_DIR.exists():
     app.mount("/media", StaticFiles(directory=str(settings.MEDIA_DIR)), name="media")
 
-# Защищённая раздача видео по пути /movie/video/ при прямой работе без Nginx
-video_dir = settings.MEDIA_DIR / "video"
-if video_dir.exists():
-    _resolved_video_dir = video_dir.resolve()
-
-    @app.api_route("/movie/video/{file_path:path}", methods=["GET", "HEAD"], include_in_schema=False)
-    def stream_protected_movie_video(file_path: str, uid: str = Depends(get_current_uid)):
-        """Отдаёт видеофайл фильма/серии только авторизованному пользователю."""
-        target = (_resolved_video_dir / file_path).resolve()
-        if not target.is_relative_to(_resolved_video_dir) or not target.is_file():
-            raise HTTPException(status_code=404, detail="Video not found")
-        return FileResponse(path=str(target), media_type="video/mp4")
+# Защищённая раздача видео по пути /movie/video/ при прямой работе без Nginx (в т.ч. для Android)
+@app.api_route("/movie/video/{file_path:path}", methods=["GET", "HEAD"], include_in_schema=False)
+async def stream_protected_movie_video(file_path: str, uid: str = Depends(get_current_uid)):
+    """Асинхронно отдаёт видеофайл фильма/серии только авторизованному пользователю."""
+    try:
+        target = await resolve_android_video_path(settings.MEDIA_DIR, file_path)
+    except VideoFileNotFoundError:
+        raise HTTPException(status_code=404, detail="Video not found")
+    return FileResponse(target, headers={"Cache-Control": "private, no-store"})
 
 # Также монтируем папку IMAGES из фронтенда для удобства локального тестирования
 frontend_images_dir = BASE_DIR / "front-end" / "IMAGES"
@@ -278,6 +297,7 @@ def root():
             "movies": "/api/v1/movies",
             "banners": "/api/v1/banners",
             "auth": "/auth",
+            "recommendations": "/api/v1/recommendations",
         },
     }
 

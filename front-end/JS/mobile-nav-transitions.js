@@ -86,6 +86,7 @@
         const page = getPageName(loc.pathname);
         if (page === 'index.html' || page === '') return 0;
         if (page === 'catalog.html') return 1;
+        if (page === 'shorts.html') return 2;
         if (page === 'library.html' || page === 'favorites.html') {
             return 3;
         }
@@ -184,8 +185,23 @@
         const sameSearch = parsed.search === global.location.search;
         const sameHash = (parsed.hash || '') === (global.location.hash || '');
         if (samePath && sameSearch && sameHash) {
+            const behavior = isReducedMotion() ? 'auto' : 'smooth';
             if (typeof global.scrollTo === 'function') {
-                global.scrollTo({ top: 0, behavior: isReducedMotion() ? 'auto' : 'smooth' });
+                global.scrollTo({ top: 0, behavior });
+            }
+            if (typeof document !== 'undefined') {
+                const headerEl = typeof document.querySelector === 'function' ? document.querySelector('.header') : null;
+                if (headerEl && headerEl.classList) {
+                    headerEl.classList.remove('header--hidden');
+                }
+                [document.scrollingElement, document.documentElement, document.body].forEach((el) => {
+                    if (!el || !el.scrollTop || el.scrollTop <= 0) return;
+                    if (typeof el.scrollTo === 'function') {
+                        el.scrollTo({ top: 0, behavior });
+                    } else {
+                        el.scrollTop = 0;
+                    }
+                });
             }
             const curIdx = getCurrentTabIndex();
             const nav = document.querySelector('.aside--mobile');
@@ -253,7 +269,7 @@
         nav.addEventListener('pointercancel', releaseTap, { passive: true });
         nav.addEventListener('pointerleave', releaseTap, { passive: true });
 
-        // Пружинка иконки для модальных/локальных кнопок (Профиль, Shorts без перехода, Избранное для гостя)
+        // Пружинка иконки для модальных/локальных кнопок (Профиль, активный Shorts, Избранное для гостя)
         nav.addEventListener('click', (e) => {
             const item = e.target.closest('.aside-item--mobile');
             if (!item) return;
@@ -261,9 +277,11 @@
                 && global.BochflixAuth
                 && typeof global.BochflixAuth.isAuthenticated === 'function'
                 && !global.BochflixAuth.isAuthenticated();
+            const isSameShortsPage = item.classList.contains('aside__shorts--mobile')
+                && getPageName(global.location ? global.location.pathname : '') === 'shorts.html';
             if (
                 item.classList.contains('aside__profile--mobile')
-                || (item.classList.contains('aside__shorts--mobile') && !item.hasAttribute('data-lib-tab'))
+                || isSameShortsPage
                 || isGuestFavorites
             ) {
                 triggerPop(item);

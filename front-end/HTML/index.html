@@ -17,6 +17,7 @@
     <link rel="stylesheet" href="../STYLES/profile-modal.css?v=2">
     <link rel="stylesheet" href="../STYLES/cookie-banner.css">
     <link rel="stylesheet" href="../STYLES/mobile-nav-transitions.css?v=2">
+    <link rel="stylesheet" href="../STYLES/header-search.css?v=9">
     <title>BOCHFLIX</title>
     <meta name="description" content="Онлайн-кинотеатр BOCHFLIX — фильмы и сериалы в высоком качестве.">
     <meta property="og:type" content="website">
@@ -55,7 +56,7 @@
             </div>
             <div class="aside__home">
                 <div class="aside__home-title">Навигация</div>
-                <div class="aside__home-item aside-item">
+                <div class="aside__home-item aside-item is-active">
                     <img src="../IMAGES/icons/home_line.svg" alt="aside-img" class="aside__home-item-img" loading="lazy">
                     <img src="../IMAGES/icons/home.svg" alt="aside-img" class="aside__home-item-img--hover" loading="lazy">
                     <div class="aside__item-text">Главная</div>
@@ -131,7 +132,7 @@
                     <img src="../IMAGES/logos/kino-logo.png" alt="heder-logo" class="header__left-logo">
                 </div>
                 <div class="header__center">
-                    <div class="header__center-item">Главная</div>
+                    <div class="header__center-item is-active">Главная</div>
                     <div class="header__center-item">Каталог</div>
                     <div class="header__center-item">Избранное</div>
                     <div class="header__center-item">Кино-shorts</div>
@@ -221,13 +222,30 @@
             </main>
         </div>
     </div>
+    <div class="header-search" role="search" aria-hidden="true">
+        <div class="header-search__stage">
+            <button type="button" class="header-search__back" aria-label="Закрыть поиск">
+                <img src="../IMAGES/icons/arrow.svg" alt="" class="header-search__back-icon">
+            </button>
+            <div class="header-search__field">
+                <input type="search" class="header-search__input" placeholder="Поиск фильмов и сериалов..."
+                    autocomplete="off" spellcheck="false" enterkeyhint="search"
+                    aria-label="Поиск фильмов и сериалов">
+                <button type="button" class="header-search__clear" aria-label="Очистить запрос">&times;</button>
+                <img src="../IMAGES/icons/lupa_w.svg" alt="" class="header-search__icon" aria-hidden="true">
+            </div>
+            <div class="header-search__dropdown" role="listbox" aria-label="Результаты поиска" hidden></div>
+        </div>
+    </div>
     <script defer src="../JS/auth-client.js"></script>
     <script defer src="../JS/mobile-nav-transitions.js?v=5"></script>
     <script defer src="../JS/user-data.js"></script>
     <script defer src="../JS/auth-modal.js?v=2"></script>
     <script defer src="../JS/profile-modal.js?v=2"></script>
     <script defer src="../JS/cookie-banner.js"></script>
+    <script defer src="../JS/rec-tracker.js"></script>
     <script defer src="../JS/dot-wave-bg.js"></script>
+    <script defer src="../JS/header-search.js?v=8"></script>
     <script defer src="../JS/script.js"></script>
     <script defer src="../JS/frontend_loader.js"></script>
 </body>

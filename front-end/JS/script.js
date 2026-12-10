@@ -14,62 +14,81 @@ try {
     console.warn('Не удалось прочитать состояние бокового меню из localStorage:', e);
 }
 
-if (arrowAside && wrapper) {
-    arrowAside.addEventListener('click', (e) => {
-        e.preventDefault();
-        wrapper.classList.add('wrapper--aside-collapsed');
-        try {
-            localStorage.setItem(ASIDE_COLLAPSED_KEY, 'true');
-        } catch (err) {
-            console.warn('Не удалось сохранить состояние бокового меню в localStorage:', err);
-        }
-    });
-}
-
-if (headerMenuBtn && wrapper) {
-    headerMenuBtn.addEventListener('click', (e) => {
-        e.preventDefault();
-        wrapper.classList.remove('wrapper--aside-collapsed');
-        try {
-            localStorage.setItem(ASIDE_COLLAPSED_KEY, 'false');
-        } catch (err) {
-            console.warn('Не удалось сохранить состояние бокового меню в localStorage:', err);
-        }
-    });
-}
-
-// header: прячем при скролле вниз, показываем при любом скролле вверх (все устройства)
 (() => {
     const header = document.querySelector('.header');
-    if (!header) return;
-
     const HEADER_H = 80;
-    let lastY = 0;
 
     const getY = () => Math.max(
         window.scrollY,
         document.scrollingElement ? document.scrollingElement.scrollTop : 0,
-        document.body.scrollTop,
+        document.body ? document.body.scrollTop : 0,
         0
     );
 
+    let lastY = getY();
+
     const setHidden = (hide) => {
+        if (!header) return;
         if (header.classList.contains('header--hidden') === hide) return;
         header.style.transitionDelay = '0s';      // без задержки из состояния "aside свёрнут"
         header.classList.toggle('header--hidden', hide);
     };
 
+    const resetHeaderDelay = () => {
+        if (!header) return;
+        header.classList.remove('header--hidden');
+        header.style.transitionDelay = '';
+        lastY = getY();
+    };
+
+    if (arrowAside && wrapper) {
+        arrowAside.addEventListener('click', (e) => {
+            e.preventDefault();
+            resetHeaderDelay();
+            wrapper.classList.add('wrapper--aside-collapsed');
+            try {
+                localStorage.setItem(ASIDE_COLLAPSED_KEY, 'true');
+            } catch (err) {
+                console.warn('Не удалось сохранить состояние бокового меню в localStorage:', err);
+            }
+        });
+    }
+
+    if (headerMenuBtn && wrapper) {
+        headerMenuBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            resetHeaderDelay();
+            wrapper.classList.remove('wrapper--aside-collapsed');
+            try {
+                localStorage.setItem(ASIDE_COLLAPSED_KEY, 'false');
+            } catch (err) {
+                console.warn('Не удалось сохранить состояние бокового меню в localStorage:', err);
+            }
+        });
+    }
+
+    if (!header) return;
+
     header.addEventListener('transitionend', () => {
         header.style.transitionDelay = '';        // возвращаем задержку для анимации сворачивания aside
     });
 
+    // header: прячем при скролле вниз, показываем при любом скролле вверх (когда aside свёрнут или на мобиле)
     window.addEventListener('scroll', () => {
         const y = getY();
-        
+        const isMobile = typeof window.innerWidth === 'number' && window.innerWidth <= 767;
+        const asideCollapsed = Boolean(wrapper && wrapper.classList.contains('wrapper--aside-collapsed'));
+
+        if (!isMobile && !asideCollapsed) {
+            setHidden(false);
+            lastY = y;
+            return;
+        }
+
         if (y <= HEADER_H) setHidden(false);
         else if (y > lastY) setHidden(true);
         else if (y < lastY) setHidden(false);
-        
+
         lastY = y;
     }, { passive: true, capture: true });
 })();
@@ -681,6 +700,12 @@ if (headerMenuBtn && wrapper) {
                     video.preload = 'auto';
                     eliminateVideoBlackBars(video, showTrailer);
                     poster.prepend(video);
+                    if (window.BochflixRecTracker && typeof window.BochflixRecTracker.attachTrailer === 'function') {
+                        window.BochflixRecTracker.attachTrailer(video, {
+                            id: poster.getAttribute('data-id'),
+                            pnr: poster.getAttribute('data-pnr'),
+                        });
+                    }
                     video.play().catch(() => {});
                 }
             } else {
@@ -855,33 +880,64 @@ document.fonts.ready.then(splitCatalogIntoTwoRows);
         }
     };
 
-    // 1. Десктопное меню <aside>: раздел «Каталог»
+    const scrollHomeToTop = () => {
+        const reducedMotion = typeof window.matchMedia === 'function'
+            && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const behavior = reducedMotion ? 'auto' : 'smooth';
+        const headerEl = document.querySelector('.header');
+        if (headerEl) {
+            headerEl.classList.remove('header--hidden');
+            headerEl.style.transitionDelay = '';
+        }
+        if (typeof window.scrollTo === 'function') {
+            window.scrollTo({ top: 0, behavior });
+        }
+        [document.scrollingElement, document.documentElement, document.body].forEach((el) => {
+            if (!el || !el.scrollTop || el.scrollTop <= 0) return;
+            if (typeof el.scrollTo === 'function') {
+                el.scrollTo({ top: 0, behavior });
+            } else {
+                el.scrollTop = 0;
+            }
+        });
+    };
+
+    // 1. Десктопное меню <aside>: разделы навигации
     document.querySelectorAll('.aside__home-item, .aside-item').forEach((item) => {
         const text = item.querySelector('.aside__item-text');
-        if (text && text.textContent.trim().toLowerCase() === 'каталог') {
+        const label = text ? text.textContent.trim().toLowerCase() : '';
+        if (label === 'каталог') {
             item.style.cursor = 'pointer';
             item.addEventListener('click', (e) => {
                 e.preventDefault();
                 goPage('catalog.html');
             });
         }
-        if (text && (text.textContent.trim().toLowerCase() === 'новое & популярное' || text.textContent.trim().toLowerCase() === 'новое и популярное')) {
+        if (label === 'новое & популярное' || label === 'новое и популярное') {
             item.style.cursor = 'pointer';
             item.addEventListener('click', (e) => {
                 e.preventDefault();
                 goPage('catalog.html?genre=popular');
             });
         }
-        if (text && text.textContent.trim().toLowerCase() === 'главная') {
+        if (label === 'кино-shorts' || label === 'shorts') {
             item.style.cursor = 'pointer';
             item.addEventListener('click', (e) => {
                 e.preventDefault();
-                goPage('index.html');
+                goPage('shorts.html');
+            });
+        }
+        if (label === 'главная') {
+            item.classList.add('is-active');
+            item.style.cursor = 'pointer';
+            item.addEventListener('click', (e) => {
+                e.preventDefault();
+                scrollHomeToTop();
             });
         }
     });
 
-    // 2. Мобильное меню: кнопка «Каталог» и «Главная»
+    // 2. Мобильное меню: кнопка «Каталог», «Shorts» и «Главная»
     document.querySelectorAll('.aside__catalog--mobile').forEach((btn) => {
         btn.style.cursor = 'pointer';
         btn.addEventListener('click', (e) => {
@@ -890,30 +946,59 @@ document.fonts.ready.then(splitCatalogIntoTwoRows);
         });
     });
 
+    document.querySelectorAll('.aside__shorts--mobile').forEach((btn) => {
+        btn.style.cursor = 'pointer';
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            goPage('shorts.html');
+        });
+    });
+
     document.querySelectorAll('.aside__main--mobile').forEach((btn) => {
         btn.style.cursor = 'pointer';
         btn.addEventListener('click', (e) => {
             e.preventDefault();
-            goPage('index.html');
+            scrollHomeToTop();
+            if (window.BochflixNav && typeof window.BochflixNav.syncPill === 'function') {
+                window.BochflixNav.syncPill(true);
+            }
         });
     });
 
-    // 3. Шапка десктопная: элемент «Каталог»
+    // 3. Шапка десктопная: элементы «Главная», «Каталог» и «Кино-shorts»
     document.querySelectorAll('.header__center-item').forEach((item) => {
-        if (item.textContent.trim().toLowerCase() === 'каталог') {
+        const label = item.textContent.trim().toLowerCase();
+        if (label === 'каталог') {
             item.style.cursor = 'pointer';
             item.addEventListener('click', (e) => {
                 e.preventDefault();
                 goPage('catalog.html');
             });
         }
-        if (item.textContent.trim().toLowerCase() === 'главная') {
+        if (label === 'кино-shorts' || label === 'shorts') {
             item.style.cursor = 'pointer';
             item.addEventListener('click', (e) => {
                 e.preventDefault();
-                goPage('index.html');
+                goPage('shorts.html');
             });
         }
+        if (label === 'главная') {
+            item.classList.add('is-active');
+            item.style.cursor = 'pointer';
+            item.addEventListener('click', (e) => {
+                e.preventDefault();
+                scrollHomeToTop();
+            });
+        }
+    });
+
+    // Логотипы на главной также возвращают к верхней части страницы
+    document.querySelectorAll('.aside__top-logo, .header__left-logo, .header__left-logo--mobile').forEach((logo) => {
+        logo.style.cursor = 'pointer';
+        logo.addEventListener('click', (e) => {
+            e.preventDefault();
+            scrollHomeToTop();
+        });
     });
 
     // 4. Заголовок секции «Новое и популярное» на главной

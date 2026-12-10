@@ -1203,13 +1203,20 @@
             });
         });
 
-        // Пункты Каталога
-        const catalogItems = document.querySelectorAll('.header__left-item, .aside__catalog--mobile');
-        catalogItems.forEach(item => {
-            if (item.textContent.trim().toLowerCase().includes('каталог') || item.classList.contains('aside__catalog--mobile')) {
+        // Пункты Каталога и Кино-shorts
+        const navItems = document.querySelectorAll('.header__left-item, .aside__catalog--mobile, .aside__shorts--mobile');
+        navItems.forEach(item => {
+            const label = item.textContent.trim().toLowerCase();
+            if (label.includes('каталог') || item.classList.contains('aside__catalog--mobile')) {
                 item.addEventListener('click', (e) => {
                     e.preventDefault();
                     goPage('catalog.html');
+                });
+            } else if (label.includes('shorts') || item.classList.contains('aside__shorts--mobile')) {
+                item.style.cursor = 'pointer';
+                item.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    goPage('shorts.html');
                 });
             }
         });

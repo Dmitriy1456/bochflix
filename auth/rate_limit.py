@@ -148,6 +148,7 @@ _login_user_store = _SlidingWindowStore()
 _reg_minute_store = _SlidingWindowStore()
 _reg_daily_store = _SlidingWindowStore()
 _refresh_invalid_store = _SlidingWindowStore()
+_admin_elevate_ip_store = _SlidingWindowStore()
 
 
 def reset_rate_limiters() -> None:
@@ -159,6 +160,7 @@ def reset_rate_limiters() -> None:
         _reg_minute_store,
         _reg_daily_store,
         _refresh_invalid_store,
+        _admin_elevate_ip_store,
     ):
         store.clear()
 
@@ -261,3 +263,13 @@ def record_refresh_invalid(ip: str, settings: AuthSettings) -> None:
             else 0
         ),
     )
+
+
+def check_admin_elevate_rate_limit(request: Request, settings: AuthSettings) -> None:
+    """Ограничивает число запросов POST /admin/auth/elevate с одного IP в минуту."""
+    ip = get_client_ip(request, settings)
+    ok, retry_after = _admin_elevate_ip_store.check_and_consume(
+        ip, 60, settings.ADMIN_ELEVATE_IP_LIMIT
+    )
+    if not ok:
+        _raise_rate_limited(retry_after, "Too many admin authentication attempts")

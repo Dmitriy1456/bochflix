@@ -99,3 +99,70 @@ CREATE TABLE IF NOT EXISTS Access_Blacklist (
 
 CREATE INDEX IF NOT EXISTS idx_access_blacklist_expires_at
     ON Access_Blacklist (expires_at);
+
+CREATE TABLE IF NOT EXISTS Shorts_Reactions (
+    uid        TEXT NOT NULL,
+    shorts_id  INTEGER NOT NULL,
+    reaction   INTEGER NOT NULL CHECK (reaction IN (1, -1)),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (uid, shorts_id),
+    FOREIGN KEY (uid) REFERENCES Users(UID) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_shorts_reactions_short_reaction
+    ON Shorts_Reactions (shorts_id, reaction);
+
+CREATE TABLE IF NOT EXISTS Shorts_Saved (
+    uid       TEXT NOT NULL,
+    shorts_id INTEGER NOT NULL,
+    added_at  TEXT NOT NULL,
+    PRIMARY KEY (uid, shorts_id),
+    FOREIGN KEY (uid) REFERENCES Users(UID) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_shorts_saved_uid_added
+    ON Shorts_Saved (uid, added_at DESC);
+
+CREATE TABLE IF NOT EXISTS Shorts_Points (
+    uid          TEXT NOT NULL,
+    shorts_id    INTEGER NOT NULL,
+    movie_id     INTEGER NOT NULL,
+    contribution INTEGER NOT NULL CHECK (contribution BETWEEN -2 AND 2),
+    updated_at   TEXT NOT NULL,
+    PRIMARY KEY (uid, shorts_id),
+    FOREIGN KEY (uid) REFERENCES Users(UID) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_shorts_points_uid_movie
+    ON Shorts_Points (uid, movie_id);
+
+CREATE INDEX IF NOT EXISTS idx_shorts_points_movie
+    ON Shorts_Points (movie_id);
+
+CREATE INDEX IF NOT EXISTS idx_shorts_points_shorts
+    ON Shorts_Points (shorts_id);
+
+CREATE TABLE IF NOT EXISTS Movie_Points (
+    movie_id   INTEGER PRIMARY KEY,
+    points     INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TRIGGER IF NOT EXISTS trg_users_before_delete_movie_points
+BEFORE DELETE ON Users
+BEGIN
+    UPDATE Movie_Points
+    SET points = points - COALESCE(
+            (SELECT SUM(sp.contribution)
+             FROM Shorts_Points sp
+             WHERE sp.uid = OLD.UID AND sp.movie_id = Movie_Points.movie_id),
+            0
+        ),
+        updated_at = strftime('%Y-%m-%dT%H:%M:%f000Z', 'now')
+    WHERE movie_id IN (
+        SELECT DISTINCT sp.movie_id
+        FROM Shorts_Points sp
+        WHERE sp.uid = OLD.UID
+    );
+END;

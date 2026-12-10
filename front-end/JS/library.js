@@ -228,6 +228,36 @@
         },
     };
 
+    const SHORTS_SUBSECTIONS = {
+        favorites: {
+            kind: 'favorites',
+            paginatorKey: 'shorts_favorites',
+            endpoint: '/api/user/shorts/saved',
+            blockId: 'favorites-shorts-block',
+            sliderId: 'slider-favorites-shorts',
+            stateId: 'state-favorites-shorts',
+            countId: 'favorites-shorts-count',
+            prevBtnId: 'btn-fav-shorts-prev',
+            nextBtnId: 'btn-fav-shorts-next',
+            emptyText: 'Сохранённых Shorts пока нет.',
+            removeLabel: 'Убрать шортс из избранного',
+        },
+        history: {
+            kind: 'history',
+            paginatorKey: 'shorts_history',
+            endpoint: '/api/user/shorts/history',
+            blockId: 'history-shorts-block',
+            sliderId: 'slider-history-shorts',
+            stateId: 'state-history-shorts',
+            countId: 'history-shorts-count',
+            prevBtnId: 'btn-hist-shorts-prev',
+            nextBtnId: 'btn-hist-shorts-next',
+            clearBtnId: 'btn-clear-shorts-history',
+            emptyText: 'История просмотренных Shorts пока пуста.',
+            removeLabel: 'Удалить шортс из истории',
+        },
+    };
+
     function normalizeTab(tabKey) {
         const clean = String(tabKey || '').trim().toLowerCase();
         return Object.prototype.hasOwnProperty.call(SECTIONS, clean) ? clean : DEFAULT_TAB;
@@ -307,9 +337,11 @@
             return paginators.public_favorites;
         }
         if (!paginators[sectionKey]) {
+            const subCfg = Object.values(SHORTS_SUBSECTIONS).find((c) => c.paginatorKey === sectionKey);
+            const endpoint = subCfg ? subCfg.endpoint : SECTIONS[sectionKey].endpoint;
             paginators[sectionKey] = createSectionPaginator({
                 limit: DEFAULT_LIMIT,
-                fetchFn: buildEndpointFetchFn(SECTIONS[sectionKey].endpoint),
+                fetchFn: buildEndpointFetchFn(endpoint),
             });
         }
         return paginators[sectionKey];
@@ -332,8 +364,11 @@
     }
 
     function syncSidebarActiveState() {
-        document.querySelectorAll('.aside-item[data-lib-tab], .header__center-item[data-lib-tab]').forEach((el) => {
+        document.querySelectorAll('.aside-item[data-lib-tab]').forEach((el) => {
             el.classList.toggle('is-active', el.getAttribute('data-lib-tab') === activeTab);
+        });
+        document.querySelectorAll('.header__center-item[data-lib-tab]').forEach((el) => {
+            el.classList.toggle('is-active', el.getAttribute('data-lib-tab') === 'favorites');
         });
         document.querySelectorAll('.aside-item--mobile[data-lib-tab]').forEach((el) => {
             const tab = el.getAttribute('data-lib-tab');
@@ -1924,7 +1959,7 @@
     async function handleClearHistory() {
         if (!isAuthenticated()) return;
         const confirmFn = typeof global.confirm === 'function' ? global.confirm : null;
-        if (confirmFn && !confirmFn('Очистить всю историю просмотра?')) {
+        if (confirmFn && !confirmFn('Очистить всю историю просмотра фильмов?')) {
             return;
         }
         try {
@@ -1944,8 +1979,378 @@
         } catch (_) {}
     }
 
+    function formatShortLikes(num) {
+        const n = Math.max(0, Number(num) || 0);
+        if (n >= 1000000) return `${(n / 1000000).toFixed(1).replace('.0', '')}M`;
+        if (n >= 1000) return `${(n / 1000).toFixed(1).replace('.0', '')}K`;
+        return String(n);
+    }
+
+    function updateShortsSliderArrows(kind) {
+        const cfg = SHORTS_SUBSECTIONS[kind];
+        if (!cfg) return;
+        const slider = document.getElementById(cfg.sliderId);
+        const prevBtn = document.getElementById(cfg.prevBtnId);
+        const nextBtn = document.getElementById(cfg.nextBtnId);
+        if (!slider || !prevBtn || !nextBtn) return;
+        const maxScroll = Math.max(0, slider.scrollWidth - slider.clientWidth);
+        const hasOverflow = maxScroll > 4;
+        prevBtn.disabled = !hasOverflow || slider.scrollLeft <= 2;
+        nextBtn.disabled = !hasOverflow || slider.scrollLeft >= maxScroll - 2;
+    }
+
+    function createLibraryShortCard(item, kind) {
+        const cfg = SHORTS_SUBSECTIONS[kind];
+        const card = document.createElement('div');
+        card.className = 'library-short-card';
+        card.setAttribute('role', 'button');
+        card.setAttribute('tabindex', '0');
+        card.setAttribute('data-shorts-id', String(item.shorts_id));
+        card.setAttribute('title', item.movie_title || 'Шортс');
+        card.addEventListener('dragstart', (e) => e.preventDefault());
+
+        const posterUrl = item.movie_poster_url ? resolveUrl(item.movie_poster_url) : DEFAULT_POSTER;
+        const videoUrl = item.video_url ? resolveUrl(item.video_url) : '';
+        const targetUrl = `shorts.html?id=${encodeURIComponent(item.shorts_id)}`;
+        const title = item.movie_title || 'Фильм';
+        const likesLabel = formatShortLikes(item.likes);
+
+        card.innerHTML = `
+            <img class="library-short-card__poster"
+                 src="${escapeHtml(posterUrl)}"
+                 alt="${escapeHtml(title)}"
+                 loading="lazy"
+                 draggable="false"
+                 onerror="this.onerror=null; this.src='${DEFAULT_POSTER}';">
+            <div class="library-short-card__play" aria-hidden="true">
+                <img src="../IMAGES/icons/play_icon.svg" alt="">
+            </div>
+            <button type="button" class="library-short-card__remove"
+                    data-short-remove="${escapeHtml(kind)}"
+                    aria-label="${escapeHtml(cfg.removeLabel)}"
+                    title="${escapeHtml(cfg.removeLabel)}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                </svg>
+            </button>
+            <div class="library-short-card__meta">
+                <div class="library-short-card__title">${escapeHtml(title)}</div>
+                <div class="library-short-card__sub">
+                    <img src="../IMAGES/icons/Like_icon.svg" alt="" aria-hidden="true">
+                    <span>${escapeHtml(likesLabel)}</span>
+                </div>
+            </div>
+        `;
+
+        // Лёгкое живое превью видео при наведении на десктопе (без лишней нагрузки при загрузке страницы)
+        let hoverTimer = null;
+        let previewVideo = null;
+        const stopPreview = () => {
+            clearTimeout(hoverTimer);
+            hoverTimer = null;
+            if (previewVideo) {
+                try { previewVideo.pause(); } catch (_) {}
+                try { previewVideo.removeAttribute('src'); previewVideo.load(); } catch (_) {}
+                if (previewVideo.parentNode) previewVideo.parentNode.removeChild(previewVideo);
+                previewVideo = null;
+            }
+        };
+
+        if (videoUrl && typeof global.matchMedia === 'function' && global.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+            card.addEventListener('mouseenter', () => {
+                hoverTimer = setTimeout(() => {
+                    if (previewVideo) return;
+                    const v = document.createElement('video');
+                    v.className = 'library-short-card__preview';
+                    v.muted = true;
+                    v.loop = true;
+                    v.playsInline = true;
+                    v.preload = 'metadata';
+                    v.src = videoUrl;
+                    v.addEventListener('loadeddata', () => {
+                        if (previewVideo === v) {
+                            v.classList.add('is-ready');
+                            v.play().catch(() => {});
+                        }
+                    }, { once: true });
+                    card.appendChild(v);
+                    previewVideo = v;
+                }, 260);
+            });
+            card.addEventListener('mouseleave', stopPreview);
+        }
+
+        card.addEventListener('click', (e) => {
+            if (card.dataset.suppressClick === 'true') {
+                e.preventDefault();
+                e.stopPropagation();
+                return;
+            }
+            const rmBtn = e.target && e.target.closest && e.target.closest('[data-short-remove]');
+            if (rmBtn) {
+                e.preventDefault();
+                e.stopPropagation();
+                stopPreview();
+                removeShortFromSubsection(kind, item.shorts_id);
+                return;
+            }
+            stopPreview();
+            navigatePage(targetUrl);
+        });
+
+        card.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                stopPreview();
+                navigatePage(targetUrl);
+            }
+        });
+
+        return card;
+    }
+
+    function renderShortsSubsection(kind) {
+        const cfg = SHORTS_SUBSECTIONS[kind];
+        if (!cfg) return;
+        const blockEl = document.getElementById(cfg.blockId);
+        const sliderEl = document.getElementById(cfg.sliderId);
+        const stateEl = document.getElementById(cfg.stateId);
+        const countEl = document.getElementById(cfg.countId);
+        const clearBtn = cfg.clearBtnId ? document.getElementById(cfg.clearBtnId) : null;
+        if (!blockEl || !sliderEl || !stateEl) return;
+
+        const isPublicReadOnly = Boolean(getPublicShareTokenFromUrl());
+        if (!isAuthenticated() || isPublicReadOnly) {
+            blockEl.hidden = true;
+            sliderEl.innerHTML = '';
+            stateEl.innerHTML = '';
+            if (clearBtn) clearBtn.hidden = true;
+            return;
+        }
+
+        blockEl.hidden = false;
+        const p = getPaginator(cfg.paginatorKey);
+        const items = p.state.items || [];
+
+        if (countEl) {
+            countEl.textContent = String(items.length);
+            countEl.hidden = items.length === 0;
+        }
+        if (clearBtn) {
+            clearBtn.hidden = items.length === 0;
+        }
+
+        sliderEl.innerHTML = '';
+        stateEl.innerHTML = '';
+
+        if (items.length > 0) {
+            const frag = document.createDocumentFragment();
+            items.forEach((it) => {
+                frag.appendChild(createLibraryShortCard(it, kind));
+            });
+            if (p.state.hasMore && !p.state.loading) {
+                const moreCard = document.createElement('button');
+                moreCard.type = 'button';
+                moreCard.className = 'library-short-card library-short-card--more';
+                moreCard.textContent = 'Показать ещё';
+                moreCard.addEventListener('click', () => loadShortsSubsection(kind));
+                frag.appendChild(moreCard);
+            }
+            sliderEl.appendChild(frag);
+        } else if (p.state.loading) {
+            const loading = document.createElement('div');
+            loading.className = 'library-shorts-panel__empty';
+            loading.textContent = 'Загрузка Shorts...';
+            stateEl.appendChild(loading);
+        } else if (p.state.error) {
+            const errWrap = document.createElement('div');
+            errWrap.className = 'library-shorts-panel__empty';
+            const msg = document.createElement('span');
+            msg.textContent = p.state.error;
+            const retry = document.createElement('button');
+            retry.type = 'button';
+            retry.className = 'library-action-btn';
+            retry.textContent = 'Повторить';
+            retry.addEventListener('click', () => loadShortsSubsection(kind));
+            errWrap.appendChild(msg);
+            errWrap.appendChild(retry);
+            stateEl.appendChild(errWrap);
+        } else if (p.state.loadedOnce) {
+            const empty = document.createElement('div');
+            empty.className = 'library-shorts-panel__empty';
+            empty.textContent = cfg.emptyText;
+            stateEl.appendChild(empty);
+        }
+
+        if (typeof global.requestAnimationFrame === 'function') {
+            global.requestAnimationFrame(() => updateShortsSliderArrows(kind));
+        } else {
+            updateShortsSliderArrows(kind);
+        }
+    }
+
+    async function loadShortsSubsection(kind) {
+        const cfg = SHORTS_SUBSECTIONS[kind];
+        if (!cfg || !isAuthenticated() || getPublicShareTokenFromUrl()) return;
+        const p = getPaginator(cfg.paginatorKey);
+        if (p.state.loading || !p.state.hasMore) {
+            renderShortsSubsection(kind);
+            return;
+        }
+        renderShortsSubsection(kind);
+        await p.loadNextPage();
+        renderShortsSubsection(kind);
+    }
+
+    async function removeShortFromSubsection(kind, shortsId) {
+        const cfg = SHORTS_SUBSECTIONS[kind];
+        if (!cfg || !isAuthenticated()) return;
+        const endpoint = kind === 'favorites'
+            ? `/api/user/shorts/${encodeURIComponent(shortsId)}/save`
+            : `/api/user/shorts/${encodeURIComponent(shortsId)}/history`;
+        try {
+            const res = await global.BochflixAuth.apiFetch(endpoint, {
+                method: 'DELETE',
+                headers: { Accept: 'application/json' },
+            });
+            if (res && res.ok) {
+                const p = getPaginator(cfg.paginatorKey);
+                p.state.items = p.state.items.filter((it) => Number(it.shorts_id) !== Number(shortsId));
+                renderShortsSubsection(kind);
+            }
+        } catch (_) {}
+    }
+
+    async function handleClearShortsHistory() {
+        if (!isAuthenticated()) return;
+        const confirmFn = typeof global.confirm === 'function' ? global.confirm : null;
+        if (confirmFn && !confirmFn('Очистить историю просмотренных Shorts?')) {
+            return;
+        }
+        try {
+            const res = await global.BochflixAuth.apiFetch('/api/user/shorts/history', {
+                method: 'DELETE',
+                headers: { Accept: 'application/json' },
+            });
+            if (res && res.ok) {
+                const p = getPaginator(SHORTS_SUBSECTIONS.history.paginatorKey);
+                p.reset();
+                p.state.loadedOnce = true;
+                p.state.hasMore = false;
+                renderShortsSubsection('history');
+                if (global.BochflixUserData && typeof global.BochflixUserData.showNotice === 'function') {
+                    global.BochflixUserData.showNotice('История Shorts очищена.');
+                }
+            }
+        } catch (_) {}
+    }
+
+    function setupShortsSliderControls(kind) {
+        const cfg = SHORTS_SUBSECTIONS[kind];
+        if (!cfg) return;
+        const slider = document.getElementById(cfg.sliderId);
+        const prevBtn = document.getElementById(cfg.prevBtnId);
+        const nextBtn = document.getElementById(cfg.nextBtnId);
+        const clearBtn = cfg.clearBtnId ? document.getElementById(cfg.clearBtnId) : null;
+
+        if (prevBtn && slider) {
+            prevBtn.addEventListener('click', () => {
+                const step = Math.max(240, Math.round(slider.clientWidth * 0.72));
+                slider.scrollBy({ left: -step, behavior: 'smooth' });
+            });
+        }
+        if (nextBtn && slider) {
+            nextBtn.addEventListener('click', () => {
+                const step = Math.max(240, Math.round(slider.clientWidth * 0.72));
+                slider.scrollBy({ left: step, behavior: 'smooth' });
+            });
+        }
+        if (clearBtn) {
+            clearBtn.addEventListener('click', handleClearShortsHistory);
+        }
+
+        if (!slider || slider.dataset.sliderInit === 'true') return;
+        slider.dataset.sliderInit = 'true';
+
+        slider.addEventListener('scroll', () => {
+            updateShortsSliderArrows(kind);
+            const p = getPaginator(cfg.paginatorKey);
+            if (p.state.hasMore && !p.state.loading && slider.scrollLeft + slider.clientWidth >= slider.scrollWidth - 260) {
+                loadShortsSubsection(kind);
+            }
+        }, { passive: true });
+
+        if (typeof global.addEventListener === 'function') {
+            global.addEventListener('resize', () => updateShortsSliderArrows(kind), { passive: true });
+        }
+
+        // Перетаскивание мышью влево/вправо на десктопе
+        let isDown = false;
+        let hasDragged = false;
+        let startX = 0;
+        let startScroll = 0;
+
+        const setSuppressClicks = (flag) => {
+            slider.querySelectorAll('.library-short-card').forEach((card) => {
+                if (flag) {
+                    card.dataset.suppressClick = 'true';
+                } else {
+                    setTimeout(() => {
+                        delete card.dataset.suppressClick;
+                    }, 0);
+                }
+            });
+        };
+
+        slider.addEventListener('mousedown', (e) => {
+            if (e.button !== 0 || slider.scrollWidth <= slider.clientWidth + 2) return;
+            if (e.target && e.target.closest && e.target.closest('[data-short-remove], .library-short-card--more')) return;
+            isDown = true;
+            hasDragged = false;
+            startX = e.pageX - slider.offsetLeft;
+            startScroll = slider.scrollLeft;
+            slider.classList.add('is-dragging');
+        });
+
+        slider.addEventListener('mousemove', (e) => {
+            if (!isDown) return;
+            const x = e.pageX - slider.offsetLeft;
+            if (Math.abs(x - startX) > 10) {
+                hasDragged = true;
+                setSuppressClicks(true);
+            }
+            if (hasDragged) {
+                e.preventDefault();
+                slider.scrollLeft = startScroll - (x - startX) * 1.25;
+            }
+        });
+
+        const endDrag = () => {
+            if (!isDown) return;
+            isDown = false;
+            slider.classList.remove('is-dragging');
+            if (hasDragged) {
+                setSuppressClicks(false);
+            }
+            hasDragged = false;
+            updateShortsSliderArrows(kind);
+        };
+
+        slider.addEventListener('mouseup', endDrag);
+        slider.addEventListener('mouseleave', endDrag);
+        if (typeof global.addEventListener === 'function') {
+            global.addEventListener('mouseup', endDrag);
+        }
+    }
+
     async function refreshVisibleSections() {
-        await loadSection(activeTab);
+        const tasks = [loadSection(activeTab)];
+        if (SHORTS_SUBSECTIONS[activeTab]) {
+            tasks.push(loadShortsSubsection(activeTab));
+        }
+        await Promise.all(tasks);
         updateAllEmptyBanner();
     }
 
@@ -1977,6 +2382,7 @@
                 if (secEl) secEl.hidden = key !== 'favorites';
             });
             if (favSectionEl) favSectionEl.hidden = false;
+            renderShortsSubsection('favorites');
             renderShareControls();
             loadPublicShareSection();
             return;
@@ -2007,6 +2413,11 @@
                 if (grid) grid.innerHTML = '';
                 if (footer) footer.innerHTML = '';
                 if (secEl) secEl.hidden = true;
+            });
+            Object.keys(SHORTS_SUBSECTIONS).forEach((kind) => {
+                const key = SHORTS_SUBSECTIONS[kind].paginatorKey;
+                if (paginators[key]) paginators[key].reset();
+                renderShortsSubsection(kind);
             });
         }
     }
@@ -2131,7 +2542,7 @@
 
         if (asideLogo) {
             asideLogo.addEventListener('click', () => {
-                global.location.href = 'index.html';
+                navigatePage('index.html');
             });
         }
 
@@ -2209,6 +2620,14 @@
             });
         });
 
+        document.querySelectorAll('[data-lib-nav="shorts"]').forEach((el) => {
+            el.style.cursor = 'pointer';
+            el.addEventListener('click', (e) => {
+                e.preventDefault();
+                navigatePage('shorts.html');
+            });
+        });
+
         document.querySelectorAll('[data-lib-tab]').forEach((el) => {
             el.addEventListener('click', (e) => {
                 e.preventDefault();
@@ -2250,6 +2669,9 @@
             clearBtn.addEventListener('click', handleClearHistory);
         }
 
+        setupShortsSliderControls('favorites');
+        setupShortsSliderControls('history');
+
         const loginBtn = document.getElementById('btn-library-login');
         if (loginBtn) {
             loginBtn.addEventListener('click', () => {
@@ -2277,6 +2699,10 @@
             if (getPublicShareTokenFromUrl()) return;
             Object.keys(SECTIONS).forEach((k) => {
                 if (paginators[k]) paginators[k].reset();
+            });
+            Object.keys(SHORTS_SUBSECTIONS).forEach((kind) => {
+                const key = SHORTS_SUBSECTIONS[kind].paginatorKey;
+                if (paginators[key]) paginators[key].reset();
             });
             updateAuthUI();
         });

@@ -1500,6 +1500,9 @@
         if (window.BochflixProgressTracker && typeof window.BochflixProgressTracker.flushOnExit === 'function') {
             window.BochflixProgressTracker.flushOnExit();
         }
+        if (window.BochflixRecTracker && typeof window.BochflixRecTracker.detachPlayer === 'function') {
+            window.BochflixRecTracker.detachPlayer({ flush: true });
+        }
         cancelNextEpisodeCountdown();
 
         state.currentEpisode = ep;
@@ -2326,6 +2329,13 @@
         if (window.BochflixProgressTracker && typeof window.BochflixProgressTracker.stop === 'function') {
             window.BochflixProgressTracker.stop();
         }
+        if (typeof state.detachRecTrailer === 'function') {
+            state.detachRecTrailer();
+            state.detachRecTrailer = null;
+        }
+        if (window.BochflixRecTracker && typeof window.BochflixRecTracker.detachPlayer === 'function') {
+            window.BochflixRecTracker.detachPlayer({ flush: false });
+        }
 
         if (activeMetadataHandler) {
             dom.video.removeEventListener('loadedmetadata', activeMetadataHandler);
@@ -2374,6 +2384,22 @@
                             autoResumeOnAuthReturn: blockedAsGuest,
                             skipInitialFetch: Boolean(trackOpts.skipInitialProgressFetch),
                         });
+                    }
+                    if (state.movie && (state.movie.id || state.movie.pnr) && window.BochflixRecTracker) {
+                        if (state.isTrailer && typeof window.BochflixRecTracker.attachTrailer === 'function') {
+                            state.detachRecTrailer = window.BochflixRecTracker.attachTrailer(dom.video, {
+                                id: state.movie.id,
+                                pnr: state.movie.pnr,
+                            });
+                        } else if (!state.isTrailer && typeof window.BochflixRecTracker.attachPlayer === 'function') {
+                            window.BochflixRecTracker.attachPlayer(dom.video, {
+                                movieId: Number(state.movie.id),
+                                durationSec: state.movie.duration_sec,
+                                initialPosition: resumeSec,
+                                initialFinished: false,
+                                isTrailer: false,
+                            });
+                        }
                     }
                 },
             }).then((allowed) => {
@@ -2650,6 +2676,15 @@
                     skipInitialFetch: true,
                     hasExplicitTimeParam: true,
                 });
+                if (window.BochflixRecTracker && typeof window.BochflixRecTracker.attachPlayer === 'function') {
+                    window.BochflixRecTracker.attachPlayer(dom.video, {
+                        movieId: Number(state.movie.id),
+                        durationSec: state.movie.duration_sec,
+                        initialPosition: Number(dom.video.currentTime) || 0,
+                        initialFinished: false,
+                        isTrailer: false,
+                    });
+                }
             }
         });
 

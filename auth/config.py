@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Annotated, Any, List, Literal, Optional
 
 from dotenv import load_dotenv
+from fastapi import HTTPException, status
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
@@ -21,6 +22,7 @@ _DEFAULT_ALLOWED_ORIGINS = [
     "http://127.0.0.1:8080",
     "http://localhost:8000",
     "http://127.0.0.1:8000",
+    "http://192.168.68.102:8000",
 ]
 
 
@@ -48,6 +50,20 @@ class AuthSettings(BaseSettings):
 
     USERS_DB_PATH: Path = Field(default=BASE_DIR / "data" / "users.db")
     MOVIES_DB_PATH: Path = Field(default=BASE_DIR / "data" / "cinema.db")
+    ADMIN_DB_PATH: Path = Field(default=BASE_DIR / "data" / "admin.db")
+
+    ADMIN_JWT_SECRET_KEY: Optional[str] = Field(
+        default=None,
+        description="Отдельный секрет подписи HS256 для admin_access_token (>= 32 символов)",
+    )
+    ADMIN_UID_PEPPER: Optional[str] = Field(
+        default=None,
+        description="Отдельный секретный ключ HMAC-SHA256 для uid_hmac в admin.db (>= 32 символов)",
+    )
+    ADMIN_SESSION_EXPIRE_MINUTES: int = Field(default=60, gt=0)
+    ADMIN_MAX_FAILED_ATTEMPTS: int = Field(default=3, ge=1, le=20)
+    ADMIN_COOKIE_PATH: str = Field(default="/admin")
+    ADMIN_ELEVATE_IP_LIMIT: int = Field(default=10, ge=1)
 
     AUTH_TEST_MODE: bool = Field(default=False)
     AUTH_TEST_UID: Optional[str] = Field(default=None)
@@ -104,6 +120,26 @@ class AuthSettings(BaseSettings):
             raise ValueError("JWT_SECRET_KEY_PREVIOUS must be at least 32 characters long")
         return s
 
+    @field_validator("ADMIN_JWT_SECRET_KEY", "ADMIN_UID_PEPPER", mode="before")
+    @classmethod
+    def validate_optional_admin_secret(cls, value: Any, info) -> Optional[str]:
+        if value is None:
+            return None
+        s = str(value)
+        if not s.strip():
+            return None
+        if len(s) < 32:
+            raise ValueError(f"{info.field_name} must be at least 32 characters long")
+        return s
+
+    @field_validator("ADMIN_COOKIE_PATH")
+    @classmethod
+    def validate_admin_cookie_path(cls, value: str) -> str:
+        s = value.strip()
+        if not s.startswith("/"):
+            raise ValueError("ADMIN_COOKIE_PATH must start with '/'")
+        return s
+
     @field_validator("COOKIE_SAMESITE", mode="before")
     @classmethod
     def normalize_samesite(cls, value: Any) -> str:
@@ -158,7 +194,7 @@ class AuthSettings(BaseSettings):
                 normalized.append(clean)
         return normalized
 
-    @field_validator("USERS_DB_PATH", "MOVIES_DB_PATH", mode="before")
+    @field_validator("USERS_DB_PATH", "MOVIES_DB_PATH", "ADMIN_DB_PATH", mode="before")
     @classmethod
     def resolve_db_path(cls, value: Any) -> Path:
         p = Path(str(value).strip()).expanduser()
@@ -189,9 +225,40 @@ class AuthSettings(BaseSettings):
             raise ValueError("AUTH_TEST_MODE=true is forbidden when DEBUG=false")
         if self.AUTH_TEST_MODE and not self.AUTH_TEST_UID:
             raise ValueError("AUTH_TEST_UID must be specified when AUTH_TEST_MODE=true")
+        if self.ADMIN_JWT_SECRET_KEY and self.ADMIN_JWT_SECRET_KEY == self.JWT_SECRET_KEY:
+            raise ValueError("ADMIN_JWT_SECRET_KEY must differ from JWT_SECRET_KEY")
+        if self.ADMIN_UID_PEPPER and (
+            self.ADMIN_UID_PEPPER == self.JWT_SECRET_KEY
+            or self.ADMIN_UID_PEPPER == self.ADMIN_JWT_SECRET_KEY
+        ):
+            raise ValueError("ADMIN_UID_PEPPER must differ from JWT signing keys")
         if self.COOKIE_SAMESITE == "none" and not self.COOKIE_SECURE:
             logger.warning("COOKIE_SAMESITE=none requires COOKIE_SECURE=true in modern browsers")
         return self
+
+    def require_admin_jwt_secret(self) -> str:
+        """Возвращает секрет подписи админ-JWT или 500, если он не задан в конфигурации."""
+        if not self.ADMIN_JWT_SECRET_KEY:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail={
+                    "code": "admin_auth_misconfigured",
+                    "message": "ADMIN_JWT_SECRET_KEY is not configured",
+                },
+            )
+        return self.ADMIN_JWT_SECRET_KEY
+
+    def require_admin_uid_pepper(self) -> str:
+        """Возвращает перец HMAC-SHA256 для админ-БД или 500, если он не задан в конфигурации."""
+        if not self.ADMIN_UID_PEPPER:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail={
+                    "code": "admin_auth_misconfigured",
+                    "message": "ADMIN_UID_PEPPER is not configured",
+                },
+            )
+        return self.ADMIN_UID_PEPPER
 
 
 @lru_cache(maxsize=1)
@@ -208,6 +275,11 @@ def reset_settings_cache() -> None:
         from . import db as auth_db
         auth_db.reset_db_connections()
         auth_db.clear_blacklist_cache()
+    except Exception:
+        pass
+    try:
+        from . import admin_db
+        admin_db.clear_admin_blacklist_cache()
     except Exception:
         pass
     try:

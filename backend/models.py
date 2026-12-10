@@ -13,11 +13,12 @@
 from typing import Optional, List, Dict, Any
 from pathlib import Path
 import shutil
-from sqlalchemy import Column, Integer, String, Float, Text, Boolean, ForeignKey, UniqueConstraint, Index, text
+from sqlalchemy import Column, Integer, String, Float, Text, Boolean, ForeignKey, UniqueConstraint, Index, event, text
 from sqlalchemy.orm import declarative_base, relationship
 from sqlalchemy.ext.hybrid import hybrid_property
 
 from backend.utils.category_parser import parse_category_ids
+from backend.utils.search_engine import normalize_search_text
 
 Base = declarative_base()
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -159,12 +160,39 @@ class Movie(Base):
         Index("ix_movies_pnr_upper", text("UPPER(pnr)")),
         Index("ix_movies_hero_banner_id", "is_hero_banner", "id"),
         Index("ix_movies_category_tag_id", "category_tag", "id"),
+        Index(
+            "ix_movies_search_cover",
+            "title_search",
+            "original_title_search",
+            "id",
+            "pnr",
+            "title",
+            "original_title",
+            "is_series",
+            "year",
+            "poster_url",
+        ),
+        Index(
+            "ix_movies_orig_search_cover",
+            "original_title_search",
+            "title_search",
+            "id",
+            "pnr",
+            "title",
+            "original_title",
+            "is_series",
+            "year",
+            "poster_url",
+        ),
     )
 
     # Основные целевые поля
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
     pnr = Column(String(6), unique=True, index=True, nullable=False)
     title = Column(String(255), nullable=False)
+    original_title = Column(String(255), nullable=True, default=None)
+    title_search = Column(String(255), nullable=False, default="")
+    original_title_search = Column(String(255), nullable=False, default="")
     description = Column(Text, nullable=False)
     plot = Column(Text, nullable=True, default=None)
     duration = Column(String(50), nullable=False)
@@ -313,6 +341,12 @@ class Movie(Base):
         kwargs.pop("is_popular", None)
         kwargs.pop("is_new", None)
 
+        # Автозаполнение нормализованных поисковых полей
+        if "title_search" not in kwargs or not kwargs.get("title_search"):
+            kwargs["title_search"] = normalize_search_text(kwargs.get("title"))
+        if "original_title_search" not in kwargs or not kwargs.get("original_title_search"):
+            kwargs["original_title_search"] = normalize_search_text(kwargs.get("original_title"))
+
         super().__init__(**kwargs)
 
     @property
@@ -367,6 +401,7 @@ class Movie(Base):
             "id": self.id,
             "pnr": self.pnr,
             "title": self.title,
+            "original_title": self.original_title,
             "description": self.description,
             "plot": self.plot,
             "duration": self.duration,
@@ -416,6 +451,16 @@ class Movie(Base):
             ]
 
         return data
+
+
+def _sync_movie_search_columns(_mapper, _connection, target: Movie) -> None:
+    """Поддерживает title_search и original_title_search в актуальном состоянии при любой записи через ORM."""
+    target.title_search = normalize_search_text(target.title)
+    target.original_title_search = normalize_search_text(target.original_title)
+
+
+event.listen(Movie, "before_insert", _sync_movie_search_columns)
+event.listen(Movie, "before_update", _sync_movie_search_columns)
 
 
 class Episode(Base):

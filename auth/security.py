@@ -27,6 +27,8 @@ _PASSWORD_HASHER = PasswordHasher(type=Type.ID)
 _DUMMY_PASSWORD_HASH = _PASSWORD_HASHER.hash("timing-attack-mitigation-dummy-secret")
 
 _REQUIRED_ACCESS_CLAIMS = ["exp", "sub", "jti", "iat", "type"]
+ADMIN_TOKEN_AUDIENCE = "bochflix-admin"
+_REQUIRED_ADMIN_CLAIMS = ["exp", "sub", "jti", "iat", "type", "aud", "role", "u_ver", "a_ver"]
 
 _executor_lock = threading.Lock()
 _argon2_executor: ThreadPoolExecutor | None = None
@@ -222,6 +224,71 @@ def decode_access_token(token: str, settings: AuthSettings) -> Dict[str, Any]:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail={"code": "token_invalid", "message": "Invalid access token payload"},
+        )
+
+    return payload
+
+
+def create_admin_access_token(
+    uid: str,
+    settings: AuthSettings,
+    user_session_version: int = 0,
+    admin_session_version: int = 0,
+) -> str:
+    """Создаёт 1-часовой JWT 2-го уровня для админ-панели (без refresh-токена)."""
+    secret = settings.require_admin_jwt_secret()
+    now = datetime.now(timezone.utc)
+    expire = now + timedelta(minutes=settings.ADMIN_SESSION_EXPIRE_MINUTES)
+    payload = {
+        "sub": uid,
+        "role": "Admin",
+        "type": "admin_access",
+        "aud": ADMIN_TOKEN_AUDIENCE,
+        "u_ver": int(user_session_version),
+        "a_ver": int(admin_session_version),
+        "iat": int(now.timestamp()),
+        "exp": int(expire.timestamp()),
+        "jti": secrets.token_urlsafe(16),
+    }
+    return jwt.encode(payload, secret, algorithm="HS256")
+
+
+def decode_admin_access_token(token: str, settings: AuthSettings) -> Dict[str, Any]:
+    """Декодирует и валидирует JWT 2-го уровня (admin_access_token)."""
+    secret = settings.require_admin_jwt_secret()
+    try:
+        payload = jwt.decode(
+            token,
+            secret,
+            algorithms=["HS256"],
+            audience=ADMIN_TOKEN_AUDIENCE,
+            options={"require": _REQUIRED_ADMIN_CLAIMS},
+        )
+    except jwt.InvalidTokenError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={
+                "code": "admin_elevation_required",
+                "message": "Admin session expired or invalid",
+            },
+        )
+
+    sub = payload.get("sub")
+    jti = payload.get("jti")
+    if (
+        payload.get("type") != "admin_access"
+        or payload.get("role") != "Admin"
+        or not isinstance(sub, str)
+        or not sub
+        or not isinstance(jti, str)
+        or not jti
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={
+                "code": "admin_elevation_required",
+                "message": "Invalid admin session token",
+            },
         )
 
     return payload

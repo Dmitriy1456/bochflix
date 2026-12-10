@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, minimum-scale=1.0, viewport-fit=cover">
+    <link rel="shortcut icon" href="../IMAGES/my_first.ico" type="image/x-icon">
+    <link rel="preload" href="../FONTS/NAMU-Pro.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="../STYLES/reset.css">
+    <link rel="stylesheet" href="../STYLES/font.css">
+    <link rel="stylesheet" href="../STYLES/shorts.css?v=6">
+    <link rel="stylesheet" href="../STYLES/shorts_optimize.css?v=6">
+    <link rel="stylesheet" href="../STYLES/dot-wave-bg.css">
+    <link rel="stylesheet" href="../STYLES/auth-modal.css?v=2">
+    <link rel="stylesheet" href="../STYLES/profile-modal.css?v=2">
+    <link rel="stylesheet" href="../STYLES/cookie-banner.css">
+    <link rel="stylesheet" href="../STYLES/mobile-nav-transitions.css?v=2">
+    <link rel="stylesheet" href="../STYLES/header-search.css?v=9">
+    <title>Кино-shorts — BOCHFLIX</title>
+</head>
+
+<body class="shorts-body">
+    <div class="wrapper">
+        <script>
+            // Мгновенное применение состояния бокового меню (и авто-сворачивание при перекрытии видео на планшетах) до первого рендера
+            try {
+                var wEl = document.currentScript.parentElement;
+                var savedCollapsed = localStorage.getItem('bochflix_aside_collapsed') === 'true';
+                var overlapsVideo = false;
+                if (window.innerWidth >= 768) {
+                    var padY = window.innerWidth <= 1279 ? 28 : 36;
+                    var frameH = Math.min(window.innerHeight - padY, 920);
+                    var frameW = Math.min(frameH * 9 / 16, window.innerWidth - 170);
+                    overlapsVideo = (window.innerWidth - frameW) / 2 < 312;
+                }
+                if (savedCollapsed || overlapsVideo) {
+                    wEl.classList.add('wrapper--aside-collapsed');
+                }
+            } catch (e) { }
+        </script>
+
+        <aside class="aside">
+            <div class="aside__top">
+                <a href="index.html" class="aside__top-logo-link" title="На главную BOCHFLIX">
+                    <img src="../IMAGES/logos/kino-logo.png" alt="BOCHFLIX" class="aside__top-logo" loading="lazy">
+                </a>
+                <img src="../IMAGES/icons/arrow.svg" alt="Свернуть меню" class="aside__top-arrow" loading="lazy">
+            </div>
+            <div class="aside__search">
+                <input type="text" class="aside__search-input" placeholder="Поиск..." aria-label="Поиск">
+            </div>
+            <div class="aside__home">
+                <div class="aside__home-title">Навигация</div>
+                <div class="aside__home-item aside-item">
+                    <img src="../IMAGES/icons/home_line.svg" alt="Главная" class="aside__home-item-img" loading="lazy">
+                    <img src="../IMAGES/icons/home.svg" alt="Главная" class="aside__home-item-img--hover" loading="lazy">
+                    <div class="aside__item-text">Главная</div>
+                </div>
+                <div class="aside__home-item aside-item">
+                    <img src="../IMAGES/icons/popular_line.svg" alt="Новое &amp; популярное" class="aside__home-item-img" loading="lazy">
+                    <img src="../IMAGES/icons/popular.svg" alt="Новое &amp; популярное" class="aside__home-item-img--hover" loading="lazy">
+                    <div class="aside__item-text">Новое &amp; популярное</div>
+                </div>
+                <div class="aside__home-item aside-item">
+                    <img src="../IMAGES/icons/catalog_line.svg" alt="Каталог" class="aside__home-item-img" loading="lazy">
+                    <img src="../IMAGES/icons/catalog.svg" alt="Каталог" class="aside__home-item-img--hover" loading="lazy">
+                    <div class="aside__item-text">Каталог</div>
+                </div>
+                <div class="aside__home-item aside-item is-active">
+                    <img src="../IMAGES/icons/shorts_line.svg" alt="Кино-shorts" class="aside__home-item-img" loading="lazy">
+                    <img src="../IMAGES/icons/shorts.svg" alt="Кино-shorts" class="aside__home-item-img--hover" loading="lazy">
+                    <div class="aside__item-text">Кино-shorts</div>
+                </div>
+                <div class="aside__home-item aside-item">
+                    <img src="../IMAGES/icons/favorites_line.svg" alt="Избранное" class="aside__home-item-img" loading="lazy">
+                    <img src="../IMAGES/icons/favorites.svg" alt="Избранное" class="aside__home-item-img--hover" loading="lazy">
+                    <div class="aside__item-text">Избранное</div>
+                </div>
+            </div>
+            <div class="aside__library">
+                <div class="aside__library-title">Библиотека</div>
+                <div class="aside__library-item aside-item">
+                    <img src="../IMAGES/icons/continue-watching_line.svg" alt="Продолжить просмотр"
+                        class="aside__library-item-img" loading="lazy">
+                    <img src="../IMAGES/icons/continue-watching.svg" alt="Продолжить просмотр"
+                        class="aside__library-item-img--hover" loading="lazy">
+                    <div class="aside__item-text">Продолжить просмотр</div>
+                </div>
+                <div class="aside__library-item aside-item">
+                    <img src="../IMAGES/icons/watch-later_line.svg" alt="Смотреть позже"
+                        class="aside__library-item-img" loading="lazy">
+                    <img src="../IMAGES/icons/watch-later.svg" alt="Смотреть позже"
+                        class="aside__library-item-img--hover" loading="lazy">
+                    <div class="aside__item-text">Смотреть позже</div>
+                </div>
+                <div class="aside__library-item aside-item">
+                    <img src="../IMAGES/icons/account_line.svg" alt="Мой профиль"
+                        class="aside__library-item-img" loading="lazy">
+                    <img src="../IMAGES/icons/account.svg" alt="Мой профиль"
+                        class="aside__library-item-img--hover" loading="lazy">
+                    <div class="aside__item-text">Мой профиль</div>
+                </div>
+            </div>
+        </aside>
+
+        <aside class="aside--mobile">
+            <div class="aside__main--mobile aside-item--mobile">
+                <img src="../IMAGES/icons/home_line.svg" alt="Главная" class="aside__icon--mobile">
+                <div class="aside__title--mobile">Главная</div>
+            </div>
+            <div class="aside__catalog--mobile aside-item--mobile">
+                <img src="../IMAGES/icons/catalog_line.svg" alt="Каталог" class="aside__icon--mobile">
+                <div class="aside__title--mobile">Каталог</div>
+            </div>
+            <div class="aside__shorts--mobile aside-item--mobile is-active">
+                <img src="../IMAGES/icons/shorts.svg" alt="Shorts" class="aside__icon--mobile">
+                <div class="aside__title--mobile">Shorts</div>
+            </div>
+            <div class="aside__favorires--mobile aside-item--mobile">
+                <img src="../IMAGES/icons/favorites_line.svg" alt="Избранное" class="aside__icon--mobile">
+                <div class="aside__title--mobile">Избранное</div>
+            </div>
+            <div class="aside__profile--mobile aside-item--mobile">
+                <img src="../IMAGES/icons/account_line.svg" alt="Профиль" class="aside__icon--mobile">
+                <div class="aside__title--mobile">Профиль</div>
+            </div>
+        </aside>
+
+        <div class="header-main-wrapper shorts-main-wrapper">
+            <!-- Кнопка раскрытия свёрнутого бокового меню для десктопа/планшета (единый логотип в левом верхнем углу) -->
+            <div class="shorts-aside-opener" id="shorts-aside-opener">
+                <button type="button" class="shorts-aside-opener-btn" id="btn-open-aside"
+                    title="Открыть меню" aria-label="Открыть боковое меню">
+                    <img src="../IMAGES/icons/aside-icon.svg" alt="">
+                </button>
+                <a href="index.html" class="shorts-aside-opener-logo-link" title="На главную BOCHFLIX">
+                    <img src="../IMAGES/logos/kino-logo.png" alt="BOCHFLIX" class="shorts-aside-opener-logo">
+                </a>
+            </div>
+
+            <!-- Единый фиксированный логотип BOCHFLIX для мобильной версии (не уезжает при скролле) -->
+            <a href="index.html" class="shorts-mobile-brand" id="shorts-mobile-brand"
+                title="На главную BOCHFLIX" aria-label="BOCHFLIX">
+                <img src="../IMAGES/logos/kino-logo.png" alt="BOCHFLIX" class="shorts-mobile-brand-logo">
+            </a>
+
+            <!-- Статус профиля / кнопка входа BOCHFLIX в правом верхнем углу (десктоп и планшет) -->
+            <div class="header__right shorts-header-right">
+                <div class="header__right-button is-auth-pending" aria-live="polite"></div>
+                <div class="header__right-profile" role="button" tabindex="0" aria-label="Профиль">
+                    <img src="../IMAGES/icons/account_line.svg" alt="Профиль" class="header__right-img">
+                </div>
+            </div>
+
+            <!-- Сцена вертикальной ленты Кино-shorts -->
+            <main class="shorts-stage" id="shorts-stage">
+                <div class="shorts-feed" id="shorts-feed"></div>
+            </main>
+
+            <!-- Десктопная навигация между шортами справа экрана -->
+            <div class="shorts-nav-arrows" id="shorts-nav-arrows" aria-label="Навигация по шортам">
+                <button type="button" class="shorts-nav-arrow shorts-nav-arrow--up" id="btn-short-prev"
+                    title="Предыдущий шорт (↑)" aria-label="Предыдущий шорт">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"
+                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 19V5" />
+                        <path d="M5 12l7-7 7 7" />
+                    </svg>
+                </button>
+                <button type="button" class="shorts-nav-arrow shorts-nav-arrow--down" id="btn-short-next"
+                    title="Следующий шорт (↓)" aria-label="Следующий шорт">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"
+                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 5v14" />
+                        <path d="M19 12l-7 7-7-7" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Индикатор активной быстрой прокрутки 2x (внизу экрана на мягком радиальном затемнении) -->
+            <button type="button" class="shorts-speed-2x-pill" id="shorts-speed-2x-pill" aria-live="polite"
+                title="Нажмите, чтобы вернуть скорость 1x">
+                <span id="shorts-speed-2x-text">Скорость 2x</span>
+            </button>
+
+            <!-- Тост обратной связи -->
+            <div class="shorts-toast" id="shorts-toast" role="status" aria-live="polite"></div>
+        </div>
+    </div>
+
+    <!-- Вынесенный мобильный таймлайн поверх нижнего меню (.aside--mobile z-index: 103) -->
+    <div class="short-timeline-wrap shorts-mobile-timeline" id="shorts-mobile-timeline" title="Перемотка">
+        <div class="short-timeline-tooltip" id="shorts-mobile-timeline-tooltip" aria-hidden="true">00:00</div>
+        <div class="short-timeline-track" id="shorts-mobile-timeline-track" role="slider"
+            aria-label="Прогресс шорта" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
+            <div class="short-timeline-buffered" id="shorts-mobile-timeline-buffered"></div>
+            <div class="short-timeline-played" id="shorts-mobile-timeline-played"></div>
+            <canvas class="short-timeline-waves" id="shorts-mobile-timeline-waves" aria-hidden="true"></canvas>
+            <div class="short-timeline-thumb" id="shorts-mobile-timeline-thumb"></div>
+        </div>
+    </div>
+
+    <!-- Нижняя выезжающая шторка выбора скорости воспроизведения (без blur) -->
+    <div class="shorts-modal-backdrop shorts-speed-modal" id="shorts-speed-modal" hidden aria-hidden="true">
+        <div class="speed-popover" id="shorts-speed-card" role="dialog" aria-modal="true"
+            aria-labelledby="shorts-speed-modal-title">
+            <div class="speed-modal-top">
+                <span class="speed-modal-title" id="shorts-speed-modal-title">Скорость</span>
+                <button type="button" class="speed-modal-close" id="btn-speed-modal-close" aria-label="Закрыть">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"
+                        aria-hidden="true">
+                        <path d="M6 6l12 12M18 6L6 18" />
+                    </svg>
+                </button>
+            </div>
+            <div class="speed-popover-header">
+                <button type="button" class="speed-step-btn" id="btn-speed-dec" title="Уменьшить скорость"
+                    aria-label="Уменьшить скорость">
+                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <rect x="4" y="10.6" width="16" height="2.8" rx="1.4" />
+                    </svg>
+                </button>
+                <button type="button" class="speed-readout" id="btn-speed-reset"
+                    title="Нажмите, чтобы сбросить на 1,00x">1,00x</button>
+                <button type="button" class="speed-step-btn" id="btn-speed-inc" title="Увеличить скорость"
+                    aria-label="Увеличить скорость">
+                    <img src="../IMAGES/icons/plus.svg" alt="" class="btn-icon-invert">
+                </button>
+            </div>
+
+            <div class="speed-slider-wrap">
+                <div class="speed-slider-track" id="speed-slider-track" role="slider"
+                    aria-label="Скорость воспроизведения" aria-valuemin="0.25" aria-valuemax="2" aria-valuenow="1"
+                    tabindex="0">
+                    <div class="speed-slider-fill" id="speed-slider-fill"></div>
+                    <div class="speed-slider-thumb" id="speed-slider-thumb"></div>
+                </div>
+            </div>
+
+            <div class="speed-presets" id="speed-presets">
+                <button type="button" class="speed-preset-btn is-active" data-speed="1">1,0</button>
+                <button type="button" class="speed-preset-btn" data-speed="1.25">1,25</button>
+                <button type="button" class="speed-preset-btn" data-speed="1.5">1,5</button>
+                <button type="button" class="speed-preset-btn" data-speed="2">2,0</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Нижняя выезжающая шторка шеринга BOCHFLIX (монохромный компонент, без авторизации, без blur) -->
+    <div class="shorts-modal-backdrop shorts-share-modal" id="shorts-share-modal" hidden aria-hidden="true">
+        <div class="share__popover-card" id="shorts-share-card" role="dialog" aria-modal="true"
+            aria-label="BOCHFLIX Share">
+            <div class="share__popover-bg" id="shorts-share-bg" aria-hidden="true">
+                <svg class="share__popover-dots" id="shorts-share-dots" aria-hidden="true"></svg>
+            </div>
+            <div class="share__popover-head">
+                <div class="share__popover-brand">
+                    <img src="../IMAGES/logos/bochflix-share_icon.png" alt="BOCHFLIX Share" class="share__popover-logo">
+                </div>
+                <button type="button" class="share__popover-close" id="btn-share-modal-close" aria-label="Закрыть">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"
+                        aria-hidden="true">
+                        <path d="M6 6l12 12M18 6L6 18" />
+                    </svg>
+                </button>
+            </div>
+            <div class="share__popover-url-wrap">
+                <input type="text" readonly class="share__popover-url" id="shorts-share-url-input"
+                    aria-label="Ссылка на шорт">
+            </div>
+            <div class="share__popover-grid" id="shorts-share-grid"></div>
+            <div class="share__popover-footer" id="shorts-share-footer">
+                <button type="button" class="share__popover-item share__popover-copy" id="btn-share-copy"
+                    data-share-channel="copy">Скопировать ссылку</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- CSS-заглушка при горизонтальной ориентации на смартфонах -->
+    <div class="shorts-rotate-overlay" id="shorts-rotate-overlay" aria-live="polite">
+        <div class="shorts-rotate-card">
+            <svg class="shorts-rotate-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="7" y="3" width="10" height="18" rx="2.5" />
+                <path d="M11 18h2" />
+            </svg>
+            <div class="shorts-rotate-title">Поверните телефон вертикально</div>
+            <div class="shorts-rotate-desc">Кино-shorts BOCHFLIX работают только в вертикальной ориентации экрана</div>
+        </div>
+    </div>
+
+    <script defer src="../JS/auth-client.js"></script>
+    <script defer src="../JS/mobile-nav-transitions.js?v=5"></script>
+    <script defer src="../JS/auth-modal.js?v=2"></script>
+    <script defer src="../JS/profile-modal.js?v=2"></script>
+    <script defer src="../JS/cookie-banner.js"></script>
+    <script defer src="../JS/rec-tracker.js"></script>
+    <script defer src="../JS/header-search.js?v=8"></script>
+    <script defer src="../JS/shorts_loader.js?v=8"></script>
+</body>
+
+</html>

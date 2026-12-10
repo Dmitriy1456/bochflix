@@ -14,11 +14,13 @@ try:
     from .config import settings
     from .models import Base, Category, Movie, Episode
     from .utils.category_parser import parse_category_ids
+    from .utils.search_engine import normalize_search_text
     from .utils.video_meta import normalize_duration_str, normalize_quality_str
 except ImportError:
     from backend.config import settings
     from backend.models import Base, Category, Movie, Episode
     from backend.utils.category_parser import parse_category_ids
+    from backend.utils.search_engine import normalize_search_text
     from backend.utils.video_meta import normalize_duration_str, normalize_quality_str
 
 logger = logging.getLogger("bochflix.database")
@@ -144,6 +146,15 @@ def run_migrations() -> None:
             if "rating_last_error" not in mov_cols:
                 conn.execute(text("ALTER TABLE movies ADD COLUMN rating_last_error VARCHAR(500) DEFAULT NULL"))
                 conn.commit()
+            if "original_title" not in mov_cols:
+                conn.execute(text("ALTER TABLE movies ADD COLUMN original_title VARCHAR(255) DEFAULT NULL"))
+                conn.commit()
+            if "title_search" not in mov_cols:
+                conn.execute(text("ALTER TABLE movies ADD COLUMN title_search VARCHAR(255) NOT NULL DEFAULT ''"))
+                conn.commit()
+            if "original_title_search" not in mov_cols:
+                conn.execute(text("ALTER TABLE movies ADD COLUMN original_title_search VARCHAR(255) NOT NULL DEFAULT ''"))
+                conn.commit()
 
             # Миграция данных из старых колонок популярности в единую колонку category_tag
             has_pop = any(col in mov_cols for col in ("is_new_and_popular", "is_new_popular", "is_popular"))
@@ -183,6 +194,23 @@ def run_migrations() -> None:
             """))
             conn.commit()
 
+            # Бэкфил нормализованных поисковых колонок для всех существующих записей
+            search_rows = conn.execute(
+                text("SELECT id, title, original_title, title_search, original_title_search FROM movies")
+            ).fetchall()
+            updates = []
+            for row_id, raw_title, raw_orig, cur_ts, cur_os in search_rows:
+                norm_title = normalize_search_text(raw_title)
+                norm_orig = normalize_search_text(raw_orig)
+                if cur_ts != norm_title or cur_os != norm_orig:
+                    updates.append({"id": row_id, "ts": norm_title, "os": norm_orig})
+            if updates:
+                conn.execute(
+                    text("UPDATE movies SET title_search = :ts, original_title_search = :os WHERE id = :id"),
+                    updates,
+                )
+                conn.commit()
+
             # Индексы под используемые фильтры и сортировки
             conn.execute(text("CREATE INDEX IF NOT EXISTS ix_movies_category_tag ON movies (category_tag)"))
             conn.execute(text("CREATE INDEX IF NOT EXISTS ix_movies_is_hero_banner ON movies (is_hero_banner)"))
@@ -190,6 +218,23 @@ def run_migrations() -> None:
             conn.execute(text("CREATE INDEX IF NOT EXISTS ix_movies_hero_banner_id ON movies (is_hero_banner, id)"))
             conn.execute(text("CREATE INDEX IF NOT EXISTS ix_movies_category_tag_id ON movies (category_tag, id)"))
             conn.execute(text("CREATE INDEX IF NOT EXISTS ix_movies_imdb_id ON movies (imdb_id)"))
+            for idx_name in ("ix_movies_search_cover", "ix_movies_orig_search_cover"):
+                idx_cols = [r[1] for r in conn.execute(text(f"PRAGMA index_info('{idx_name}')")).fetchall()]
+                if idx_cols and "poster_url" not in idx_cols:
+                    conn.execute(text(f"DROP INDEX IF EXISTS {idx_name}"))
+                    conn.commit()
+            conn.execute(
+                text(
+                    "CREATE INDEX IF NOT EXISTS ix_movies_search_cover "
+                    "ON movies (title_search, original_title_search, id, pnr, title, original_title, is_series, year, poster_url)"
+                )
+            )
+            conn.execute(
+                text(
+                    "CREATE INDEX IF NOT EXISTS ix_movies_orig_search_cover "
+                    "ON movies (original_title_search, title_search, id, pnr, title, original_title, is_series, year, poster_url)"
+                )
+            )
             conn.commit()
 
 

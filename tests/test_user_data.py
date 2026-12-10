@@ -1764,7 +1764,7 @@ def test_favorites_card_click_not_blocked_by_drag_or_navlock():
     assert "'dragstart'" in lib_js
     assert "delta > 14" in lib_js
     assert "track.scrollWidth <= track.clientWidth + 2" in lib_js
-    assert "library.js?v=10" in lib_html
+    assert "library.js?v=11" in lib_html
     assert "user-data.js?v=2" in lib_html
     assert "mobile-nav-transitions.js?v=5" in lib_html
     assert "clickHandledAt" in lib_js
@@ -2804,8 +2804,8 @@ def test_header_autohide_aside_collapsed_and_share_popover_icons_wave(tmp_path):
     lib_html = Path("front-end/HTML/library.html").read_text(encoding="utf-8")
     lib_js = Path("front-end/JS/library.js").read_text(encoding="utf-8")
 
-    assert "library.css?v=6" in lib_html
-    assert "library.js?v=10" in lib_html
+    assert "library.css?v=7" in lib_html
+    assert "library.js?v=11" in lib_html
 
     # 1. CSS и JS для шапки: автоскрытие работает и на свёрнутом сайдбаре, и на мобильной ширине (без !important на transform)
     assert "pointer-events: none !important;" in lib_css.split(".header.header--hidden")[1].split("}")[0]
@@ -3150,6 +3150,211 @@ def test_unified_og_share_cover_and_meta_tags(tmp_path):
         "second attempt omits files and keeps share URL");
     """.replace("__LIB_JS__", lib_js)
     _run_jsc_script(tmp_path, "test_og_web_share_file.js", harness)
+
+
+def test_desktop_tablet_aside_and_header_active_state_and_home_scroll(tmp_path):
+    """Проверка активного состояния бокового/верхнего меню на index и library, отступов и возврата наверх по «Главная»."""
+    idx_html = Path("front-end/HTML/index.html").read_text(encoding="utf-8")
+    lib_html = Path("front-end/HTML/library.html").read_text(encoding="utf-8")
+    style_css = Path("front-end/STYLES/style.css").read_text(encoding="utf-8")
+    lib_css = Path("front-end/STYLES/library.css").read_text(encoding="utf-8")
+    script_js = Path("front-end/JS/script.js").read_text(encoding="utf-8")
+    lib_js = Path("front-end/JS/library.js").read_text(encoding="utf-8")
+
+    # 1. HTML: на index.html активен только пункт «Главная» в aside и header__center; на library.html — «Избранное»
+    assert idx_html.count('class="aside__home-item aside-item is-active"') == 1
+    assert '<div class="aside__home-item aside-item is-active">\n                    <img src="../IMAGES/icons/home_line.svg"' in idx_html
+    assert '<div class="header__center-item is-active">Главная</div>' in idx_html
+    assert 'class="aside__home-item aside-item is-active" data-lib-tab="favorites"' in lib_html
+    assert 'class="header__center-item is-active" data-lib-tab="favorites"' in lib_html
+
+    # 2. CSS: для style.css и library.css — gap >= 10px в списках aside, активное состояние .aside-item.is-active (scale, фон, смена иконки), .header__center-item.is-active
+    for name, css in [("style.css", style_css), ("library.css", lib_css)]:
+        aside_list_block = css.split(".aside__home,\n.aside__library {")[1].split("}")[0]
+        assert "gap: 10px;" in aside_list_block, f"gap: 10px missing in {name}"
+        active_block = css.split(".aside-item.is-active {")[1].split("}")[0]
+        assert "opacity: 1;" in active_block, f"opacity: 1 missing in .aside-item.is-active of {name}"
+        assert "transform: scale(1.1);" in active_block, f"scale(1.1) missing in .aside-item.is-active of {name}"
+        assert "background-color: rgba(255, 255, 255, 0.1);" in active_block, f"highlight bg missing in {name}"
+        assert ".aside__home-item.is-active .aside__home-item-img" in css, f"active icon hide missing in {name}"
+        assert ".aside__home-item.is-active .aside__home-item-img--hover" in css, f"active filled icon show missing in {name}"
+        header_active_block = css.split(".header__center-item.is-active {")[1].split("}")[0]
+        assert "opacity: 1;" in header_active_block, f"header__center-item.is-active opacity: 1 missing in {name}"
+
+    # 3. JSC-проверка: клик по «Главная» на index.html плавно скроллит вверх и снимает header--hidden
+    script_harness = r"""
+    var window = globalThis;
+    globalThis.window = globalThis;
+    globalThis.innerWidth = 1024;
+    globalThis.scrollY = 480;
+    let scrolledOpts = null;
+    globalThis.scrollTo = (opts) => { scrolledOpts = opts; globalThis.scrollY = 0; };
+    globalThis.matchMedia = () => ({ matches: false });
+    globalThis.setTimeout = () => 1;
+    globalThis.clearTimeout = () => {};
+    globalThis.requestAnimationFrame = (fn) => { fn(); return 1; };
+    globalThis.MutationObserver = function () { return { observe: () => {}, disconnect: () => {} }; };
+    globalThis.ResizeObserver = function () { return { observe: () => {}, disconnect: () => {} }; };
+    globalThis.DOMMatrix = function () { this.m41 = 0; };
+    globalThis.getComputedStyle = () => ({ columnGap: '0', transform: 'none' });
+    globalThis.localStorage = { getItem: () => null, setItem: () => {} };
+
+    function makeClassList(initial) {
+        const s = new Set(initial || []);
+        return {
+            add: (...cls) => cls.forEach((c) => s.add(c)),
+            remove: (...cls) => cls.forEach((c) => s.delete(c)),
+            contains: (c) => s.has(c),
+            toggle: (c, f) => (f === undefined ? (s.has(c) ? (s.delete(c), false) : (s.add(c), true)) : (f ? (s.add(c), true) : (s.delete(c), false))),
+        };
+    }
+    function makeEl(cls, text) {
+        const listeners = {};
+        return {
+            classList: makeClassList(cls ? cls.split(/\s+/) : []),
+            style: {},
+            textContent: text || '',
+            addEventListener: (ev, fn) => { listeners[ev] = listeners[ev] || []; listeners[ev].push(fn); },
+            click: () => (listeners.click || []).forEach((fn) => fn({ preventDefault: () => {} })),
+            querySelector: (sel) => (sel === '.aside__item-text' ? { textContent: text || '' } : null),
+            querySelectorAll: () => [],
+            setAttribute: () => {},
+        };
+    }
+
+    const wrapperEl = makeEl('wrapper');
+    const headerEl = makeEl('header header--hidden');
+    const arrowEl = makeEl('aside__top-arrow');
+    const asideHome = makeEl('aside__home-item aside-item', 'Главная');
+    const headerHome = makeEl('header__center-item', 'Главная');
+    const scrollingEl = { scrollTop: 480, scrollTo: (opts) => { scrollingEl.scrollTop = opts.top; } };
+    const bodyEl = { scrollTop: 480, scrollTo: (opts) => { bodyEl.scrollTop = opts.top; } };
+
+    const winListeners = {};
+    globalThis.addEventListener = (ev, fn) => { winListeners[ev] = winListeners[ev] || []; winListeners[ev].push(fn); };
+    globalThis.document = {
+        hidden: false,
+        fonts: { ready: Promise.resolve() },
+        scrollingElement: scrollingEl,
+        documentElement: { scrollTop: 0 },
+        body: bodyEl,
+        addEventListener: () => {},
+        querySelector: (sel) => {
+            if (sel === '.aside__top-arrow') return arrowEl;
+            if (sel === '.wrapper') return wrapperEl;
+            if (sel === '.header') return headerEl;
+            return null;
+        },
+        querySelectorAll: (sel) => {
+            if (sel.includes('.aside-item')) return [asideHome];
+            if (sel === '.header__center-item') return [headerHome];
+            return [];
+        },
+    };
+    function assert(c, m) { if (!c) throw new Error('ASSERT FAILED: ' + m); }
+
+    __SCRIPT_JS__
+
+    assert(asideHome.classList.contains('is-active'), "aside Главная gets is-active");
+    assert(headerHome.classList.contains('is-active'), "header Главная gets is-active");
+
+    // Клик по «Главная» возвращает к верхней части страницы
+    asideHome.click();
+    assert(scrolledOpts && scrolledOpts.top === 0 && scrolledOpts.behavior === 'smooth', "window smooth-scrolls to top");
+    assert(scrollingEl.scrollTop === 0 && bodyEl.scrollTop === 0, "scrollingElement and body scrollTop reset to 0");
+    assert(!headerEl.classList.contains('header--hidden'), "header--hidden cleared on return to top");
+
+    // Сворачивание aside после скролла с открытым aside не оставляет header скрытым
+    globalThis.scrollY = 300;
+    (winListeners.scroll || []).forEach((fn) => fn());
+    assert(!headerEl.classList.contains('header--hidden'), "header stays unhidden when aside is open");
+    arrowEl.click();
+    assert(wrapperEl.classList.contains('wrapper--aside-collapsed'), "aside collapses");
+    assert(!headerEl.classList.contains('header--hidden'), "header visible immediately on collapse");
+    """.replace("__SCRIPT_JS__", script_js)
+    _run_jsc_script(tmp_path, "test_index_nav_active_and_home_scroll.js", script_harness)
+
+    # 4. JSC-проверка library.js: переключение вкладок обновляет active в aside и оставляет «Избранное» активным в header__center
+    lib_harness = r"""
+    var window = globalThis;
+    globalThis.window = globalThis;
+    globalThis.innerWidth = 1024;
+    globalThis.scrollY = 0;
+    globalThis.setTimeout = () => 1;
+    globalThis.clearTimeout = () => {};
+    function assert(c, m) { if (!c) throw new Error('ASSERT FAILED: ' + m); }
+    function makeClassList(initial) {
+        const s = new Set(initial || []);
+        return {
+            add: (...cls) => cls.forEach((c) => s.add(c)),
+            remove: (...cls) => cls.forEach((c) => s.delete(c)),
+            contains: (c) => s.has(c),
+            toggle: (c, f) => (f === undefined ? (s.has(c) ? (s.delete(c), false) : (s.add(c), true)) : (f ? (s.add(c), true) : (s.delete(c), false))),
+        };
+    }
+    const byId = {};
+    function makeNode(cls, attrs) {
+        const listeners = {};
+        const n = {
+            classList: makeClassList(cls ? cls.split(/\s+/) : []),
+            attrs: Object.assign({}, attrs || {}),
+            style: {},
+            hidden: false,
+            children: [],
+            getAttribute: (k) => (k in n.attrs ? n.attrs[k] : null),
+            setAttribute: (k, v) => { n.attrs[k] = String(v); },
+            addEventListener: (ev, fn) => { listeners[ev] = listeners[ev] || []; listeners[ev].push(fn); },
+            querySelector: () => null,
+            querySelectorAll: () => [],
+            click: () => (listeners.click || []).forEach((fn) => fn({ preventDefault: () => {}, stopImmediatePropagation: () => {}, target: n })),
+        };
+        return n;
+    }
+    ['library-guest-state', 'library-sections', 'library-tabs', 'favorites-section-title',
+     'public-readonly-badge', 'section-continue', 'section-favorites', 'section-watch-later',
+     'section-history', 'favorites-share-slot', 'grid-continue', 'footer-continue',
+     'grid-favorites', 'footer-favorites', 'grid-watch-later', 'footer-watch-later',
+     'grid-history', 'footer-history', 'btn-clear-history'].forEach((id) => { byId[id] = makeNode(''); });
+
+    const asideFav = makeNode('aside-item', { 'data-lib-tab': 'favorites' });
+    const asideCont = makeNode('aside-item', { 'data-lib-tab': 'continue' });
+    const asideWl = makeNode('aside-item', { 'data-lib-tab': 'watch-later' });
+    const headerFav = makeNode('header__center-item', { 'data-lib-tab': 'favorites' });
+
+    globalThis.addEventListener = () => {};
+    globalThis.document = {
+        readyState: 'complete', hidden: false, title: '',
+        scrollingElement: { scrollTop: 0 }, body: { scrollTop: 0 },
+        getElementById: (id) => byId[id] || null,
+        querySelector: () => null,
+        querySelectorAll: (sel) => {
+            if (sel === '[data-lib-tab]') return [asideFav, asideCont, asideWl, headerFav];
+            if (sel === '.aside-item[data-lib-tab]') return [asideFav, asideCont, asideWl];
+            if (sel === '.header__center-item[data-lib-tab]') return [headerFav];
+            return [];
+        },
+        createElement: () => makeNode(''),
+        addEventListener: () => {},
+    };
+    globalThis.location = { protocol: 'http:', hostname: 'localhost', port: '8080', origin: 'http://localhost:8080', search: '', hash: '' };
+    globalThis.history = { replaceState: () => {} };
+    globalThis.URLSearchParams = function () { return { get: () => '' }; };
+    globalThis.BochflixAuth = { init: async () => {}, isAuthenticated: () => true, apiFetch: async () => ({ ok: true, status: 200, json: async () => ({ items: [], limit: 20, offset: 0, has_more: false }) }) };
+    globalThis.BochflixUserData = { init: async () => {}, isFavorite: () => false, isWatchLater: () => false, syncAllButtons: () => {}, showNotice: () => {} };
+
+    __LIB_JS__
+    drainMicrotasks();
+
+    assert(asideFav.classList.contains('is-active') && headerFav.classList.contains('is-active'), "default favorites active in aside & header");
+    asideCont.click();
+    assert(asideCont.classList.contains('is-active') && !asideFav.classList.contains('is-active'), "continue becomes active in aside");
+    assert(headerFav.classList.contains('is-active'), "header Favorites remains opaque across library subtabs");
+    asideWl.click();
+    assert(asideWl.classList.contains('is-active') && !asideCont.classList.contains('is-active'), "watch-later becomes active in aside");
+    assert(headerFav.classList.contains('is-active'), "header Favorites remains opaque on watch-later");
+    """.replace("__LIB_JS__", lib_js)
+    _run_jsc_script(tmp_path, "test_library_aside_and_header_active.js", lib_harness)
+
 
 
 

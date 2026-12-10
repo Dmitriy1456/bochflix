@@ -167,6 +167,7 @@ class MovieCatalogItem(BaseModel):
     id: Optional[int] = Field(None, description="ID фильма")
     pnr: str = Field(..., description="Уникальный 6-значный PNR идентификатор фильма")
     title: str = Field(..., description="Название фильма")
+    original_title: Optional[str] = Field(None, description="Оригинальное (английское) название")
     poster_url: str = Field(..., description="Путь/URL к постеру")
     quality: str = Field(..., description="Качество видео (например, '1080p Full HD', '4K')")
     duration: Union[int, str] = Field(..., description="Длительность (например, '2 ч 29 мин')")
@@ -246,6 +247,7 @@ class MovieBannerItem(BaseModel):
     id: Optional[int] = Field(None, description="ID фильма")
     pnr: str = Field(..., description="Уникальный 6-значный PNR идентификатор фильма")
     title: str = Field(..., description="Название фильма")
+    original_title: Optional[str] = Field(None, description="Оригинальное (английское) название")
 
     # Целевые поля
     banner: Optional[str] = Field(None, description="Баннер десктоп")
@@ -293,6 +295,7 @@ class MovieDetail(BaseModel):
     id: int
     pnr: str
     title: str
+    original_title: Optional[str] = None
     description: str
     plot: Optional[str] = None
     duration: Union[int, str]
@@ -344,6 +347,7 @@ class MovieCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     title: str = Field(..., min_length=1, max_length=255, description="Название фильма")
+    original_title: Optional[str] = Field(None, max_length=255, description="Оригинальное (английское) название")
     description: str = Field(..., min_length=1, max_length=5000, description="Описание фильма")
     plot: Optional[str] = Field(None, max_length=15000, description="Сюжет фильма")
     duration: Union[int, str] = Field(..., description="Длительность (например, '2 ч 15 мин')")
@@ -501,4 +505,38 @@ class MovieCreate(BaseModel):
         if self.category_id is not None:
             items.append(self.category_id)
         return items
+
+
+# ==============================================================================
+# СХЕМЫ ПОИСКА
+# ==============================================================================
+
+class MovieSearchItem(BaseModel):
+    """Легковесная карточка результата поиска (фильм или сериал) для мгновенного перехода на карточку."""
+
+    id: int
+    pnr: str
+    title: str
+    original_title: Optional[str] = None
+    is_series: bool = False
+    year: Optional[int] = None
+    poster_url: Optional[str] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class MovieSearchResponse(BaseModel):
+    """Ответ каскадного поиска фильмов и сериалов."""
+
+    query: str = Field(..., description="Исходная строка запроса")
+    corrected_query: Optional[str] = Field(
+        None,
+        description="Исправленный вариант запроса при срабатывании раскладки/транслита/опечаток",
+    )
+    match_type: str = Field(
+        ...,
+        description="Этап каскада: 'direct', 'layout', 'translit', 'fuzzy' или 'none'",
+    )
+    total: int = Field(..., ge=0, description="Количество найденных записей в выдаче")
+    items: List[MovieSearchItem] = Field(default_factory=list, description="Найденные фильмы и сериалы")
 

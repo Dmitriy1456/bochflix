@@ -376,6 +376,10 @@ def sync_movie_rating(
     if result.year is not None:
         movie.year = result.year
 
+    if result.title and str(result.title).strip() and str(result.title).strip().upper() != "N/A":
+        if not movie.original_title:
+            movie.original_title = str(result.title).strip()
+
     if result.ok and result.rating is not None:
         movie.rating = result.rating
         movie.imdb_id = result.imdb_id or clean_id

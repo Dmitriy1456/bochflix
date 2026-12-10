@@ -69,6 +69,9 @@
                 <div class="profile-card__line" aria-hidden="true"></div>
 
                 <div class="profile-card__actions">
+                    <a href="profile.html" class="profile-card__btn profile-card__btn--cabinet" id="profileModalCabinetLink">
+                        <span class="profile-card__btn-text" id="profileModalCabinetText">Открыть профиль</span>
+                    </a>
                     <button type="button" class="profile-card__btn profile-card__btn--primary" id="profileModalLogoutBtn">
                         <span class="profile-card__btn-text">Выйти</span>
                         <span class="profile-card__btn-icon" aria-hidden="true">
@@ -391,9 +394,20 @@
         const avatarEl = modal.querySelector('#profileCardAvatar');
         const lettersEl = modal.querySelector('#profileCardLetters');
         const nameEl = modal.querySelector('#profileCardName');
+        const statusEl = modal.querySelector('#profileCardStatus');
+        const cabinetLink = modal.querySelector('#profileModalCabinetLink');
+        const cabinetText = modal.querySelector('#profileModalCabinetText');
+        const isAdmin = Boolean(authState && authState.role === 'Admin');
 
         if (lettersEl) lettersEl.textContent = initials;
         if (nameEl) nameEl.textContent = username;
+        if (statusEl) {
+            statusEl.textContent = isAdmin ? 'BOCHFLIX ID · Администратор' : 'BOCHFLIX ID · Активен';
+        }
+        if (cabinetLink && cabinetText) {
+            cabinetLink.classList.toggle('is-admin', isAdmin);
+            cabinetText.textContent = isAdmin ? 'Профиль и Админ-панель' : 'Открыть профиль';
+        }
         if (avatarEl) {
             applyAvatarBadge(avatarEl, style.background, style.textColor, style.isLight);
         }

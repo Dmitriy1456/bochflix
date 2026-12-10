@@ -383,6 +383,15 @@ def get_user_by_uid(settings: AuthSettings, uid: str) -> Optional[sqlite3.Row]:
         ).fetchone()
 
 
+def get_user_auth_by_uid(settings: AuthSettings, uid: str) -> Optional[sqlite3.Row]:
+    """Возвращает пользователя по UID вместе с хэшем пароля для смены пароля."""
+    with get_db_connection(settings.USERS_DB_PATH) as conn:
+        return conn.execute(
+            "SELECT UID, Login, Role, Password FROM Users WHERE UID = ?",
+            (uid,),
+        ).fetchone()
+
+
 def update_user_password_hash(settings: AuthSettings, uid: str, new_hash: str) -> None:
     """Обновляет Argon2id хэш пароля при необходимости rehash."""
     with get_db_connection(settings.USERS_DB_PATH) as conn:

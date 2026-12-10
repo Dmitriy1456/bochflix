@@ -267,7 +267,11 @@ def init_user_data_db(settings: Optional[AuthSettings] = None) -> None:
         conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_users_link_status ON Users (Link_Status);"
         )
+        from .shorts_db import ensure_shorts_user_schema, init_shorts_movies_db
+
+        ensure_shorts_user_schema(conn)
         conn.commit()
+    init_shorts_movies_db(cfg)
 
 
 def _user_exists(conn: sqlite3.Connection, uid: str) -> bool:
