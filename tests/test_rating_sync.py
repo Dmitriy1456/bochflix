@@ -303,10 +303,13 @@ def test_frontend_rating_color_tiers():
 
 
 def test_api_movie_create_validates_imdb_id(rating_db):
+    from auth.dependencies import require_admin_elevated
+
     def override_get_db():
         yield rating_db
 
     app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[require_admin_elevated] = lambda: "test-admin-uid"
     try:
         with TestClient(app) as tc:
             bad = tc.post(

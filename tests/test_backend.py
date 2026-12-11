@@ -61,7 +61,9 @@ def db_session():
 
 @pytest.fixture(scope="function")
 def client(db_session):
-    """Тестовый клиент FastAPI с подмененной сессией БД."""
+    """Тестовый клиент FastAPI с подмененной сессией БД и админ-авторизацией для функциональных тестов."""
+    from auth.dependencies import require_admin_elevated
+
     def override_get_db():
         try:
             yield db_session
@@ -69,6 +71,7 @@ def client(db_session):
             pass
 
     app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[require_admin_elevated] = lambda: "test-admin-uid"
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
@@ -1234,6 +1237,143 @@ def test_catalog_genre_pagination_within_backend_limit(client):
     assert "limit=200" not in catalog_js
     assert "const pageLimit = 50;" in catalog_js
     assert "limit=${pageLimit}&offset=${offset}" in catalog_js
+
+
+# ==============================================================================
+# 12. КОНТРОЛЬ ДОСТУПА ДЛЯ МУТИРУЮЩИХ МАРШРУТОВ КАТАЛОГА (1-ЧАСОВОЙ АДМИН-ТОКЕН)
+# ==============================================================================
+
+def test_catalog_mutating_routes_require_elevated_admin(tmp_path, monkeypatch):
+    """
+    Проверяет реальную защиту мутирующих маршрутов каталога (/api/categories,
+    /api/movies, /api/movies/{pnr}, /api/movies/{pnr}/episodes*) через
+    двухуровневый админ-JWT (require_admin_elevated) и verify_csrf_origin:
+    - анонимный пользователь -> 401;
+    - обычный User -> 403;
+    - Admin без 2-го уровня (admin_access_token) -> 401 admin_elevation_required;
+    - Admin с 1-часовым admin_access_token -> 201/200 (и 403 при плохом Origin);
+    - GET-маршруты каталога остаются публичными (200).
+    """
+    import sqlite3
+    from auth.admin_db import init_admin_db
+    from auth.config import get_settings as get_auth_settings, reset_settings_cache
+    from auth.db import init_auth_db
+    from scripts.manage_admin import cmd_init as init_admin_password
+
+    users_db = tmp_path / "users.db"
+    movies_db = tmp_path / "cinema.db"
+    admin_db = tmp_path / "admin.db"
+    origin = "http://localhost:8080"
+
+    monkeypatch.setenv("JWT_SECRET_KEY", "user-jwt-secret-key-for-tests-min-32-characters!")
+    monkeypatch.delenv("JWT_SECRET_KEY_PREVIOUS", raising=False)
+    monkeypatch.setenv("ADMIN_JWT_SECRET_KEY", "admin-jwt-secret-key-for-tests-min-32-characters")
+    monkeypatch.setenv("ADMIN_UID_PEPPER", "admin-uid-hmac-pepper-for-tests-min-32-chars!!!")
+    monkeypatch.setenv("ADMIN_SESSION_EXPIRE_MINUTES", "60")
+    monkeypatch.setenv("COOKIE_SECURE", "false")
+    monkeypatch.setenv("COOKIE_SAMESITE", "lax")
+    monkeypatch.setenv("ALLOWED_ORIGINS", "http://localhost:8080,http://127.0.0.1:8080")
+    monkeypatch.setenv("USERS_DB_PATH", str(users_db))
+    monkeypatch.setenv("MOVIES_DB_PATH", str(movies_db))
+    monkeypatch.setenv("ADMIN_DB_PATH", str(admin_db))
+    monkeypatch.setenv("AUTH_TEST_MODE", "false")
+    monkeypatch.setenv("DEBUG", "true")
+
+    reset_settings_cache()
+    auth_cfg = get_auth_settings()
+    init_auth_db(auth_cfg)
+    init_admin_db(auth_cfg)
+
+    local_engine = create_engine(f"sqlite:///{movies_db}", connect_args={"check_same_thread": False})
+    LocalSession = sessionmaker(autocommit=False, autoflush=False, bind=local_engine)
+    Base.metadata.create_all(bind=local_engine)
+
+    def override_get_db():
+        db = LocalSession()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides.clear()
+    app.dependency_overrides[get_db] = override_get_db
+
+    sample_movie = {
+        "pnr": "TST999",
+        "title": "Тест Доступа",
+        "description": "Описание",
+        "duration": "1 ч 30 мин",
+        "quality": "FHD",
+        "poster_url": "/p.jpg",
+        "banner": "/b.jpg",
+        "mobile_poster": "/m.jpg",
+        "is_series": True,
+    }
+
+    try:
+        # 1. Анонимный клиент: GET публичны, POST/DELETE -> 401
+        with TestClient(app) as anon:
+            assert anon.get("/api/movies").status_code == 200
+            assert anon.get("/api/categories").status_code == 200
+            assert anon.get("/api/banners").status_code == 200
+            assert anon.post("/api/categories", json={"name": "AnonCat"}, headers={"Origin": origin}).status_code == 401
+            assert anon.post("/api/movies", json=sample_movie, headers={"Origin": origin}).status_code == 401
+            assert anon.delete("/api/movies/TST999", headers={"Origin": origin}).status_code == 401
+            assert anon.post("/api/movies/TST999/episodes", json={"season": 1, "episode": 1}, headers={"Origin": origin}).status_code == 401
+            assert anon.delete("/api/movies/TST999/episodes/1/1", headers={"Origin": origin}).status_code == 401
+
+        # 2. Обычный пользователь -> 403
+        with TestClient(app) as regular:
+            assert regular.post("/auth/registration", json={"username": "catviewer", "password": "ViewerPass123!"}, headers={"Origin": origin}).status_code == 200
+            assert regular.post("/auth/login", json={"username": "catviewer", "password": "ViewerPass123!"}, headers={"Origin": origin}).status_code == 200
+            assert regular.post("/api/categories", json={"name": "UserCat"}, headers={"Origin": origin}).status_code == 403
+            assert regular.post("/api/movies", json=sample_movie, headers={"Origin": origin}).status_code == 403
+
+        # 3. Admin без 2-го уровня -> 401 admin_elevation_required
+        with TestClient(app) as l1_admin:
+            assert l1_admin.post("/auth/registration", json={"username": "catadmin1", "password": "UserPass123!"}, headers={"Origin": origin}).status_code == 200
+            conn = sqlite3.connect(str(users_db))
+            conn.execute("UPDATE Users SET Role = 'Admin' WHERE Login = ?", ("catadmin1",))
+            conn.commit()
+            conn.close()
+            init_admin_password(auth_cfg, "catadmin1", "AdminPass456!")
+
+            assert l1_admin.post("/auth/login", json={"username": "catadmin1", "password": "UserPass123!"}, headers={"Origin": origin}).status_code == 200
+            r_no_elev = l1_admin.post("/api/categories", json={"name": "L1Cat"}, headers={"Origin": origin})
+            assert r_no_elev.status_code == 401
+            assert r_no_elev.json()["detail"]["code"] == "admin_elevation_required"
+
+            # 4. Повышение до 1-часового админ-токена -> все 5 мутаций разрешены
+            elev_res = l1_admin.post("/admin/auth/elevate", json={"admin_password": "AdminPass456!"}, headers={"Origin": origin})
+            assert elev_res.status_code == 200
+            admin_token = l1_admin.cookies.get("admin_access_token")
+            assert admin_token
+
+            # Проверка CSRF Origin
+            r_csrf = l1_admin.post("/api/categories", json={"name": "CsrfCat"}, headers={"Origin": "https://evil.example", "X-Admin-Token": admin_token})
+            assert r_csrf.status_code == 403
+
+            auth_headers = {"Origin": origin, "X-Admin-Token": admin_token}
+
+            r_cat = l1_admin.post("/api/categories", json={"name": "AdminCat"}, headers=auth_headers)
+            assert r_cat.status_code == 201
+            cat_id = r_cat.json()["id"]
+
+            r_mov = l1_admin.post("/api/movies", json={**sample_movie, "category_ids": [cat_id]}, headers=auth_headers)
+            assert r_mov.status_code == 201
+
+            r_ep = l1_admin.post("/api/movies/TST999/episodes", json={"season": 1, "episode": 1}, headers=auth_headers)
+            assert r_ep.status_code == 201
+
+            r_ep_del = l1_admin.delete("/api/movies/TST999/episodes/1/1", headers=auth_headers)
+            assert r_ep_del.status_code == 200
+
+            r_mov_del = l1_admin.delete("/api/movies/TST999", headers=auth_headers)
+            assert r_mov_del.status_code == 200
+    finally:
+        app.dependency_overrides.clear()
+        local_engine.dispose()
+        reset_settings_cache()
 
 
 

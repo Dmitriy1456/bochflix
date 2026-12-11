@@ -218,7 +218,7 @@ def run_migration(db_path: Optional[Path] = None) -> bool:
 
             # Булевы флаги и вычисление единого статуса category_tag
             is_hero_banner = 1 if r.get("is_hero_banner") in (1, True, "1", "true") else 0
-            
+
             cat_tag_raw = r.get("category_tag")
             if cat_tag_raw:
                 category_tag = cat_tag_raw.strip().lower()

@@ -184,7 +184,7 @@ def run_migrations() -> None:
 
             # Синхронизация данных в обе стороны
             conn.execute(text("""
-                UPDATE movies SET 
+                UPDATE movies SET
                     banner = COALESCE(banner, banner_desktop_url),
                     banner_desktop_url = COALESCE(banner_desktop_url, banner),
                     mobile_poster = COALESCE(mobile_poster, banner_mobile_url),

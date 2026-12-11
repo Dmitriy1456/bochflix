@@ -47,38 +47,44 @@ def isolated_env(tmp_path, monkeypatch):
 
 
 def test_parameter_and_schema_bounds(isolated_env):
-    with TestClient(app) as tc:
-        # Query limits
-        assert tc.get("/api/movies?limit=201").status_code == 422
-        assert tc.get("/api/movies?offset=100001").status_code == 422
-        assert tc.get("/api/movies?category_slug=" + ("a" * 101)).status_code == 422
-        assert tc.get("/api/categories?offset=100001").status_code == 422
-        assert tc.get("/api/categories?limit=51").status_code == 422
-        assert tc.get("/api/movies/" + ("X" * 33)).status_code == 422
+    from auth.dependencies import require_admin_elevated
 
-        # extra="forbid" on MovieCreate & CategoryCreate & EpisodeCreate
-        r_extra_cat = tc.post("/api/categories", json={"name": "TestCat", "extra_field": 1})
-        assert r_extra_cat.status_code == 422
+    app.dependency_overrides[require_admin_elevated] = lambda: "test-admin-uid"
+    try:
+        with TestClient(app) as tc:
+            # Query limits
+            assert tc.get("/api/movies?limit=201").status_code == 422
+            assert tc.get("/api/movies?offset=100001").status_code == 422
+            assert tc.get("/api/movies?category_slug=" + ("a" * 101)).status_code == 422
+            assert tc.get("/api/categories?offset=100001").status_code == 422
+            assert tc.get("/api/categories?limit=51").status_code == 422
+            assert tc.get("/api/movies/" + ("X" * 33)).status_code == 422
 
-        # Arbitrary local file path rejection in HTTP POST /api/categories
-        r_local_file = tc.post("/api/categories", json={"name": "LeakTest", "icon_path": str(Path("requirements.txt").resolve())})
-        assert r_local_file.status_code == 400
+            # extra="forbid" on MovieCreate & CategoryCreate & EpisodeCreate
+            r_extra_cat = tc.post("/api/categories", json={"name": "TestCat", "extra_field": 1})
+            assert r_extra_cat.status_code == 422
 
-        # Too many categories in MovieCreate
-        r_many_cats = tc.post(
-            "/api/movies",
-            json={
-                "title": "Test",
-                "description": "Desc",
-                "duration": "1 ч",
-                "quality": "FHD",
-                "poster_url": "/p.jpg",
-                "banner": "/b.jpg",
-                "mobile_poster": "/m.jpg",
-                "categories": [f"cat{i}" for i in range(25)],
-            },
-        )
-        assert r_many_cats.status_code == 422
+            # Arbitrary local file path rejection in HTTP POST /api/categories
+            r_local_file = tc.post("/api/categories", json={"name": "LeakTest", "icon_path": str(Path("requirements.txt").resolve())})
+            assert r_local_file.status_code == 400
+
+            # Too many categories in MovieCreate
+            r_many_cats = tc.post(
+                "/api/movies",
+                json={
+                    "title": "Test",
+                    "description": "Desc",
+                    "duration": "1 ч",
+                    "quality": "FHD",
+                    "poster_url": "/p.jpg",
+                    "banner": "/b.jpg",
+                    "mobile_poster": "/m.jpg",
+                    "categories": [f"cat{i}" for i in range(25)],
+                },
+            )
+            assert r_many_cats.status_code == 422
+    finally:
+        app.dependency_overrides.clear()
 
 
 def test_password_length_checked_before_argon2(isolated_env, monkeypatch):

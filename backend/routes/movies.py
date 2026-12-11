@@ -24,6 +24,8 @@ BASE_DIR_PATH = Path(__file__).resolve().parent.parent.parent
 if str(BASE_DIR_PATH) not in sys.path:
     sys.path.insert(0, str(BASE_DIR_PATH))
 
+from auth.dependencies import require_admin_elevated, verify_csrf_origin
+
 try:
     from ..database import get_db
     from ..models import Movie, Category, Episode, resolve_icon_url
@@ -376,6 +378,7 @@ def _validate_http_icon_path(raw_icon: Optional[str]) -> Optional[str]:
     response_model=CategoryRead,
     status_code=status.HTTP_201_CREATED,
     summary="Создание новой категории",
+    dependencies=[Depends(require_admin_elevated), Depends(verify_csrf_origin)],
 )
 def create_category(payload: CategoryCreate, db: Session = Depends(get_db)):
     """
@@ -621,6 +624,7 @@ def get_movie_by_id_or_pnr(
     response_model=MovieDetail,
     status_code=status.HTTP_201_CREATED,
     summary="Добавление нового фильма в базу данных",
+    dependencies=[Depends(require_admin_elevated), Depends(verify_csrf_origin)],
 )
 def create_movie(payload: MovieCreate, db: Session = Depends(get_db)):
     """
@@ -739,6 +743,7 @@ def create_movie(payload: MovieCreate, db: Session = Depends(get_db)):
     "/movies/{pnr}",
     status_code=status.HTTP_200_OK,
     summary="Удаление фильма по PNR",
+    dependencies=[Depends(require_admin_elevated), Depends(verify_csrf_origin)],
 )
 def delete_movie(
     pnr: str = PathParam(..., min_length=1, max_length=16),
@@ -762,6 +767,7 @@ def delete_movie(
     response_model=EpisodeRead,
     status_code=status.HTTP_201_CREATED,
     summary="Добавление серии к сериалу по PNR",
+    dependencies=[Depends(require_admin_elevated), Depends(verify_csrf_origin)],
 )
 def create_episode(
     payload: EpisodeCreate,
@@ -809,6 +815,7 @@ def create_episode(
     "/movies/{pnr}/episodes/{season}/{episode}",
     status_code=status.HTTP_200_OK,
     summary="Удаление конкретной серии сериала",
+    dependencies=[Depends(require_admin_elevated), Depends(verify_csrf_origin)],
 )
 def delete_episode(
     pnr: str = PathParam(..., min_length=1, max_length=16),

@@ -1,0 +1,29 @@
+target-version = "py312"
+line-length = 120
+
+exclude = [
+    ".git",
+    ".venv",
+    "__pycache__",
+    ".pytest_cache",
+    "data",
+    "media",
+    "front-end",
+    "screenshots",
+]
+
+[lint]
+select = ["E", "F", "W"]
+ignore = [
+    "E402",  # импорты после sys.path.insert(...) в тестах и точках входа
+    "E501",  # длина строк не ограничивается жёстко
+    "E712",  # сравнения == True / == False в SQLAlchemy-фильтрах
+    "F401",  # неиспользуемые импорты в существующих модулях/реэкспортах
+    "F541",  # f-строки без плейсхолдеров
+    "F811",  # переопределение фикстур/имён в тестах
+    "F841",  # неиспользуемые локальные переменные
+]
+
+[format]
+quote-style = "double"
+indent-style = "space"
