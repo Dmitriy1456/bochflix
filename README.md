@@ -2,6 +2,15 @@
 
 **Bochflix** — локальный и сетевой веб-кинохостинг с адаптивным интерфейсом, потоковым вещанием фильмов, сериалов и коротких вертикальных видео (Кино-shorts) через Nginx (`ngx_http_mp4_module`, `Range`-запросы, `auth_request`), REST API на **FastAPI**, двухуровневой **JWT-авторизацией**, персональной **библиотекой пользователя**, **системой рекомендаций**, **админ-панелью** и CLI-утилитой управления медиатекой.
 
+## Commit от 14.12.26 -- Тестирование (Unit, E2E, нагрузка), CI/CD на Forgejo, контуры Staging/Production и отчёты этапов 4–6
+
+![commit_logo](screenshots/stage6_pipeline_success.png)
+
+> [!TIP]
+> Полностью реализованы и задокументированы этапы 5 («Тестирование») и 6 («Внедрение и поддержка»), а также актуализирован отчёт этапа 4 (`docs/SECTION_4_DEVELOPMENT_REPORT.md` — добавлены `git log`, стратегия ветвления, правила именования веток/коммитов и ADR-01…ADR-04).
+> - **Тестирование (`pytest.ini`, `e2e/`):** закреплено разделение быстрых изолированных unit-тестов (**169 passed**, покрытие бэкенда **83.3%**) и отдельного сквозного набора `e2e/test_e2e_flows.py` (**12 E2E-тестов** против живого Nginx + FastAPI по `BOCHFLIX_BASE_URL` / `--base-url`) плюс нагрузочный инструмент `e2e/load_test.py` (4 сценария с проверкой порогов `НФТ-7.1`, `0` ошибок `5xx`). Оформлен отчёт этапа 5 (`docs/SECTION_5_TESTING_REPORT.md`, DOCX, PDF) со всеми 42 требованиями в матрице трассируемости.
+> - **Внедрение и CI/CD (`.forgejo/workflows/ci-cd.yml`, `deploy/`, `Dockerfile`):** развёрнут локальный **Forgejo 17.0.3 + Forgejo Runner v13.3.0** (`host` executor) с автоматическим 4-шаговым конвейером по `git push` (`1. Build, Lint & Unit Tests` → `2. Deploy to Staging` → `3. E2E & Load Tests on Staging` → `4. Deploy to Production`). Реализованы два изолированных контура **Staging (`:18080/:18000`)** и **Production (`:28080/:28000`)** с раздельными `.env` (`chmod 0600` вне Git) и SQLite WAL БД, версионированная упаковка без `e2e/` и `tests/` (`deploy/package_release.py` + `SHA-256`), онлайн-бэкапы БД, автооткат и ручной откат (`deploy/rollback_env.py`), наблюдаемость (`backend/utils/metrics.py`: `/health`, `/metrics`, `?format=prom` Prometheus, `deploy/monitor.py`, Nginx timing-логи). В `requirements.txt` зафиксирована зависимость `av>=12.0.0`. Подготовлены отчёт этапа 6 (`docs/SECTION_6_DEPLOYMENT_REPORT.md`, DOCX, PDF со скриншотами реальных прогонов) и практическая шпаргалка [`docs/CI_CD_GUIDE_SIMPLE.md`](docs/CI_CD_GUIDE_SIMPLE.md).
+
 ## Commit от 10.12.26 -- Защита API и Nginx, обновление README, документация Раздела 4 и журнал LLM
 
 ![commit_logo](screenshots/scrn_1012.png)
@@ -84,7 +93,7 @@ bochflix/
 │   ├── routes/
 │   │   ├── movies.py               # REST API каталога: категории, фильмы, сериалы/эпизоды, поиск, баннеры
 │   │   └── admin.py                # REST API админ-панели: чанковая загрузка медиа, CRUD контента, шорты, система
-│   └── utils/                      # pnr.py, category_parser.py, rating_sync.py, video_meta.py
+│   └── utils/                      # pnr.py, category_parser.py, rating_sync.py, video_meta.py, metrics.py (/metrics)
 ├── user_data/                      # Библиотека пользователя, Кино-shorts и публичный шеринг
 │   ├── db.py, models.py, router.py # Прогресс, история, Избранное, Смотреть позже, импорт, share
 │   ├── shorts_*.py                 # Лента Кино-shorts, реакции (лайк/дизлайк) и сохранения
@@ -94,8 +103,10 @@ bochflix/
 │   ├── hooks.py, scheduler.py      # Инкрементальные обновления при событиях и фоновый пересчёт
 │   ├── repository.py, users_sync.py# Работа с data/recommendations.db и синхронизация с users.db
 │   └── router.py                   # /api/v1/recommendations/*
+├── .forgejo/workflows/ci-cd.yml    # 4-шаговый CI/CD-конвейер Forgejo Actions (Unit -> Staging -> E2E/Load -> Prod)
 ├── db/                             # SQL-схемы и скрипты миграций БД
-├── docs/                           # Технические отчёты и документация (вкл. SECTION_4_DEVELOPMENT_REPORT.md)
+├── docs/                           # Отчёты этапов 4–6 (MD/DOCX/PDF) и шпаргалка CI_CD_GUIDE_SIMPLE.md
+├── e2e/                            # Изолированные E2E-тесты (12 потоков) и нагрузочный тест (load_test.py)
 ├── scripts/                        # Служебные скрипты (remux_to_monolithic.py, manage_admin.py и др.)
 ├── front-end/                      # Клиентская часть (HTML5, CSS3, Vanilla JS)
 │   ├── HTML/                       # index.html, catalog.html, information.html, movie.html, library.html, shorts.html, profile.html, favorites.html, error.html
@@ -106,15 +117,23 @@ bochflix/
 ├── deploy/
 │   ├── nginx.conf                  # Активная конфигурация Nginx (:8080): кэш, rate-limit, auth_request, MP4-стриминг
 │   ├── nginx.tls.conf.example      # Подготовленный шаблон конфигурации Nginx с TLS/HTTPS (для продакшн-деплоя)
+│   ├── setup_local_ci.sh           # Управление локальным стеком Forgejo + Runner + Staging/Production
+│   ├── init_environments.py        # Инициализация изолированных контуров и .env (chmod 0600, вне Git)
+│   ├── package_release.py          # Сборка версионированного артефакта tar.gz + SHA-256 (без e2e/ и tests/)
+│   ├── deploy_env.py               # Деплой с WAL-бэкапом БД, миграциями, /health и автооткатом
+│   ├── rollback_env.py             # Откат контура на previous или --to <version> за < 2 с
+│   ├── monitor.py                  # Активный мониторинг Staging/Production, JSONL-история и алерты
 │   └── snippets/cors.conf          # Включаемые CORS-заголовки для медиа-локаций
 ├── data/                           # Локальные базы SQLite и резервные копии (не отслеживаются в Git)
 ├── media/                          # Медиахранилище (video/, posters/, banners/, logos/, trailers/, shorts/, icons/)
-├── tests/                          # Автотесты (169 тестов pytest)
+├── tests/                          # Unit- и компонентные автотесты (169 тестов pytest)
+├── Dockerfile, .dockerignore       # Контейнерная упаковка без e2e/, tests/, .env и data/
+├── pytest.ini                      # Разделение unit-тестов (tests/, auth/tests/) и E2E (e2e/)
 ├── manage_db.py                    # Интерактивная CLI-утилита наполнения БД, WebP-оптимизации и проверки faststart MP4
 ├── ruff.toml                       # Конфигурация линтера и форматтера Ruff
 ├── run_server.py                   # Запуск Uvicorn-сервера
 ├── server.sh                       # Скрипт управления сервисами (start, stop, restart, status)
-├── requirements.txt                # Фиксированный список Python-зависимостей
+├── requirements.txt                # Фиксированный список Python-зависимостей (вкл. av>=12.0.0)
 └── .env.example                    # Шаблон переменных окружения
 ```
 
@@ -136,7 +155,7 @@ bochflix/
 
 | Модуль | Префикс | Назначение |
 | :--- | :--- | :--- |
-| **Система** | `/`, `/health` | Статус сервиса и ссылки на разделы API |
+| **Система и метрики** | `/`, `/health`, `/metrics` | Статус сервиса (`env`, `version`, `db_ok`, `uptime_sec`), метрики JSON и Prometheus (`?format=prom`: запросы, `4xx/5xx`, `p50/p95/max`) |
 | **Медиатека** | `/api`, `/api/v1` | Категории (`/catalog/categories`, `/categories`), фильмы и сериалы (`/movies`, `/movies/{id_or_pnr}`), поиск (`/movies/search`), баннеры (`/banners`). Мутирующие маршруты (`POST`/`DELETE`) требуют 1-часовой `admin_access_token` и `verify_csrf_origin` |
 | **Авторизация** | `/auth` | `registration`, `login`, `refresh`, `logout`, `logout-all`, `me`, внутренний `check` для Nginx |
 | **Админ-авторизация** | `/admin/auth` | `status`, `elevate` (выдача 1-часового админ-JWT), `logout`, `check` |
@@ -193,10 +212,21 @@ pip install -r requirements.txt
 # Админ/Профиль: http://localhost:8080/HTML/profile.html
 # Swagger UI: http://127.0.0.1:8000/docs
 
-# 5. Запуск полного набора автотестов (169 тестов)
+# 5. Запуск unit-тестов (169 тестов, без запуска сервера) и линтера
+.venv/bin/ruff check .
 .venv/bin/pytest -q
 
-# 6. CLI-управление медиатекой и проверка faststart MP4
+# 6. Запуск изолированных E2E-тестов (12 потоков) и нагрузки против поднятого стенда
+BOCHFLIX_BASE_URL=http://127.0.0.1:8080 .venv/bin/pytest e2e/ -v
+BOCHFLIX_BASE_URL=http://127.0.0.1:8080 .venv/bin/python e2e/load_test.py
+
+# 7. Локальный CI/CD (Forgejo :3000 + Staging :18080 + Production :28080)
+./deploy/setup_local_ci.sh start
+./deploy/setup_local_ci.sh status
+.venv/bin/python deploy/monitor.py
+.venv/bin/python deploy/rollback_env.py staging   # мгновенный откат контура
+
+# 8. CLI-управление медиатекой и проверка faststart MP4
 .venv/bin/python manage_db.py
 .venv/bin/python scripts/remux_to_monolithic.py --check-only
 ```

@@ -18,20 +18,23 @@ if str(BASE_DIR_PATH) not in sys.path:
 
 from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text as sa_text
 from sqlalchemy.exc import OperationalError as SQLAlchemyOperationalError
 import uvicorn
 
 try:
     from .config import settings, BASE_DIR
-    from .database import init_db
+    from .database import init_db, SessionLocal
     from .routes.movies import router as movies_router
+    from .utils.metrics import MetricsMiddleware, runtime_metrics
     from .utils.rating_sync import run_rating_sync_job
 except ImportError:
     from backend.config import settings, BASE_DIR
-    from backend.database import init_db
+    from backend.database import init_db, SessionLocal
     from backend.routes.movies import router as movies_router
+    from backend.utils.metrics import MetricsMiddleware, runtime_metrics
     from backend.utils.rating_sync import run_rating_sync_job
 from auth.admin_db import init_admin_db
 from auth.admin_router import router as admin_auth_module_router
@@ -207,6 +210,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+app.add_middleware(MetricsMiddleware)
 app.add_middleware(MaxBodySizeMiddleware)
 
 # Настройка CORS Middleware для беспрепятственных запросов с фронтенда
@@ -304,7 +308,40 @@ def root():
 
 @app.get("/health", summary="Проверка работоспособности")
 def health():
-    return {"status": "ok"}
+    db_ok = False
+    try:
+        with SessionLocal() as db:
+            db.execute(sa_text("SELECT 1"))
+            db_ok = True
+    except Exception:
+        db_ok = False
+    snap = runtime_metrics.snapshot(
+        env=settings.APP_ENV,
+        release_version=settings.RELEASE_VERSION,
+    )
+    return {
+        "status": "ok" if db_ok else "degraded",
+        "env": settings.APP_ENV,
+        "version": settings.RELEASE_VERSION,
+        "db_ok": db_ok,
+        "uptime_sec": snap["uptime_sec"],
+    }
+
+
+@app.get("/metrics", summary="Метрики производительности и ошибок сервиса")
+def metrics(format: str = "json"):
+    if format.lower() in ("prom", "prometheus"):
+        return PlainTextResponse(
+            runtime_metrics.to_prometheus(
+                env=settings.APP_ENV,
+                release_version=settings.RELEASE_VERSION,
+            ),
+            media_type="text/plain; version=0.0.4; charset=utf-8",
+        )
+    return runtime_metrics.snapshot(
+        env=settings.APP_ENV,
+        release_version=settings.RELEASE_VERSION,
+    )
 
 
 def run():

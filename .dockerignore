@@ -1,0 +1,16 @@
+.git
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+.env
+data/
+media/
+docs/
+screenshots/
+tests/
+auth/tests/
+e2e/
+*.log
+.DS_Store

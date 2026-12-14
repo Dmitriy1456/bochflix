@@ -15,6 +15,8 @@ class Settings(BaseSettings):
 
     APP_NAME: str = "Bochflix Cinema Backend API"
     VERSION: str = "1.1.2"
+    APP_ENV: str = "development"
+    RELEASE_VERSION: str = ""
     DEBUG: bool = True
 
     # Сервер (0.0.0.0 позволяет слушать как localhost, так и локальную сеть Wi-Fi)
@@ -58,6 +60,14 @@ class Settings(BaseSettings):
     )
 
     def model_post_init(self, __context) -> None:
+        # Определяем версию релиза из переменной окружения или файла RELEASE_VERSION
+        if not self.RELEASE_VERSION:
+            ver_file = BASE_DIR / "RELEASE_VERSION"
+            if ver_file.is_file():
+                self.RELEASE_VERSION = ver_file.read_text(encoding="utf-8").strip() or self.VERSION
+            else:
+                self.RELEASE_VERSION = self.VERSION
+
         # Убедимся, что папка для базы данных существует
         self.DB_PATH.parent.mkdir(parents=True, exist_ok=True)
         if not self.DATABASE_URL:

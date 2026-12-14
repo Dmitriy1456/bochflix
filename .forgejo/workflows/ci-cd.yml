@@ -1,0 +1,128 @@
+name: Bochflix CI/CD Pipeline
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  build-and-unit:
+    name: "1. Build, Lint & Unit Tests"
+    runs-on: host
+    outputs:
+      release_version: ${{ steps.version.outputs.release_version }}
+    steps:
+      - name: Checkout pushed commit
+        run: |
+          rm -rf repo && mkdir -p repo
+          git clone --quiet "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" repo
+          cd repo
+          git checkout --quiet "${GITHUB_SHA}"
+          echo "Checked out $(git rev-parse --short=7 HEAD): $(git log -1 --pretty=%s)"
+
+      - name: Prepare CI Python environment
+        run: |
+          CI_VENV="$HOME/.bochflix-deploy/ci-venv"
+          REQ_HASH="$(shasum -a 256 repo/requirements.txt | awk '{print $1}')"
+          if [ ! -x "$CI_VENV/bin/python" ]; then
+            /usr/local/bin/python3 -m venv "$CI_VENV"
+          fi
+          if [ ! -f "$CI_VENV/.req.sha256" ] || [ "$(cat "$CI_VENV/.req.sha256")" != "$REQ_HASH" ]; then
+            "$CI_VENV/bin/pip" install --quiet --disable-pip-version-check -r repo/requirements.txt pytest ruff httpx
+            echo "$REQ_HASH" > "$CI_VENV/.req.sha256"
+          fi
+
+      - name: Static analysis (Ruff)
+        run: |
+          cd repo
+          "$HOME/.bochflix-deploy/ci-venv/bin/ruff" check .
+
+      - name: Run 169 unit tests (without running app)
+        run: |
+          cd repo
+          if [ -e "$HOME/.bochflix-deploy/staging/media" ] && [ ! -e media ]; then
+            ln -s "$HOME/.bochflix-deploy/staging/media" media
+          fi
+          TMP_CI_DATA="$(mktemp -d)"
+          export DB_PATH="$TMP_CI_DATA/cinema.db"
+          export MOVIES_DB_PATH="$TMP_CI_DATA/cinema.db"
+          export USERS_DB_PATH="$TMP_CI_DATA/users.db"
+          export ADMIN_DB_PATH="$TMP_CI_DATA/admin.db"
+          export REC_DB_PATH="$TMP_CI_DATA/recommendations.db"
+          export JWT_SECRET_KEY="$("$HOME/.bochflix-deploy/ci-venv/bin/python" -c 'import secrets; print(secrets.token_urlsafe(48))')"
+          export ADMIN_JWT_SECRET_KEY="$("$HOME/.bochflix-deploy/ci-venv/bin/python" -c 'import secrets; print(secrets.token_urlsafe(48))')"
+          export ADMIN_UID_PEPPER="$("$HOME/.bochflix-deploy/ci-venv/bin/python" -c 'import secrets; print(secrets.token_urlsafe(32))')"
+          "$HOME/.bochflix-deploy/ci-venv/bin/pytest" -q
+
+      - name: Build versioned release artifact (excludes e2e/ & tests/)
+        id: version
+        run: |
+          cd repo
+          SHORT_SHA="$(git rev-parse --short=7 HEAD)"
+          RUN_NUM="${GITHUB_RUN_NUMBER:-0}"
+          VER="v1.1.${RUN_NUM}-${SHORT_SHA}"
+          echo "release_version=${VER}" >> "$GITHUB_OUTPUT"
+          "$HOME/.bochflix-deploy/ci-venv/bin/python" deploy/package_release.py --version "${VER}"
+
+  deploy-staging:
+    name: "2. Deploy to Staging"
+    needs: [build-and-unit]
+    runs-on: host
+    steps:
+      - name: Fetch deploy tooling for commit
+        run: |
+          rm -rf repo && git clone --quiet "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" repo
+          git -C repo checkout --quiet "${GITHUB_SHA}"
+
+      - name: Deploy verified artifact to Staging (:18080)
+        run: |
+          cd repo
+          VER="${{ needs.build-and-unit.outputs.release_version }}"
+          echo "Deploying ${VER} to Staging..."
+          "$HOME/.bochflix-deploy/ci-venv/bin/python" deploy/deploy_env.py --env staging --version "${VER}"
+
+  e2e-staging:
+    name: "3. E2E & Load Tests on Staging"
+    needs: [build-and-unit, deploy-staging]
+    runs-on: host
+    steps:
+      - name: Checkout isolated e2e/ test suite from repo
+        run: |
+          rm -rf repo && git clone --quiet "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" repo
+          git -C repo checkout --quiet "${GITHUB_SHA}"
+
+      - name: Run E2E tests against live Staging (:18080)
+        env:
+          BOCHFLIX_BASE_URL: "http://127.0.0.1:18080"
+        run: |
+          cd repo
+          "$HOME/.bochflix-deploy/ci-venv/bin/pytest" e2e/ -v
+
+      - name: Run load & resilience tests against Staging (:18080)
+        env:
+          BOCHFLIX_BASE_URL: "http://127.0.0.1:18080"
+        run: |
+          cd repo
+          "$HOME/.bochflix-deploy/ci-venv/bin/python" e2e/load_test.py
+
+  deploy-production:
+    name: "4. Deploy to Production"
+    needs: [build-and-unit, deploy-staging, e2e-staging]
+    runs-on: host
+    steps:
+      - name: Fetch deploy tooling for commit
+        run: |
+          rm -rf repo && git clone --quiet "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" repo
+          git -C repo checkout --quiet "${GITHUB_SHA}"
+
+      - name: Promote verified Staging artifact to Production (:28080)
+        run: |
+          cd repo
+          VER="${{ needs.build-and-unit.outputs.release_version }}"
+          echo "Promoting verified release ${VER} to Production..."
+          "$HOME/.bochflix-deploy/ci-venv/bin/python" deploy/deploy_env.py --env production --version "${VER}"
+
+      - name: Post-deploy monitoring & metrics verification
+        run: |
+          cd repo
+          "$HOME/.bochflix-deploy/ci-venv/bin/python" deploy/monitor.py
